@@ -144,8 +144,8 @@ function updateF1InfoCard(data) {
         if (f1InfoFact) f1InfoFact.innerText = data.fact || '-';
         f1InfoCard.style.borderLeftColor = data.color || '#0284c7';
         if (f1InfoTag) f1InfoTag.style.color = data.color === '#00594f' ? '#2dd4bf' : (data.color || '#38bdf8');
-        f1InfoCard.classList.remove('collapsed');
-        if (f1InfoToggleBtn) f1InfoToggleBtn.innerText = 'Sembunyikan ▾';
+        f1InfoCard.classList.add('collapsed');
+        if (f1InfoToggleBtn) f1InfoToggleBtn.innerText = 'Lihat Detail ▴';
         f1InfoCard.classList.add('show');
     } else {
         f1InfoCard.classList.remove('show', 'collapsed');
