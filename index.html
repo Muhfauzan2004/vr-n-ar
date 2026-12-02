@@ -201,6 +201,52 @@
         </div>
     </div>
 
+    <!-- 7. Circuit Picker Modal (Catalunya / COTA) -->
+    <div id="circuit-picker-modal" onclick="if (event.target === this) closeCircuitPickerModal()">
+        <div class="circuit-modal-box">
+            <div class="qr-modal-header">
+                <div class="qr-modal-title">
+                    <span aria-hidden="true">🏁</span>
+                    <span>Pilih Sirkuit Balap 3D</span>
+                </div>
+                <button type="button" class="qr-modal-close" onclick="closeCircuitPickerModal()" aria-label="Tutup">✕</button>
+            </div>
+            <div class="circuit-modal-body">
+                <p class="circuit-modal-desc">Pilih lintasan 3D yang ingin Anda jajal bersama <strong id="circuit-vehicle-name">kendaraan ini</strong>:</p>
+                <button type="button" class="circuit-option-card catalunya" onclick="enterCircuit('catalunya')">
+                    <div class="circuit-opt-top">
+                        <span class="circuit-flag">🇪🇸</span>
+                        <div class="circuit-opt-info">
+                            <div class="circuit-opt-name">Circuit de Barcelona-Catalunya</div>
+                            <div class="circuit-opt-sub">Montmeló, Spanyol • Spanish GP</div>
+                        </div>
+                        <span class="circuit-opt-arrow">▶</span>
+                    </div>
+                    <div class="circuit-opt-meta">
+                        <span>🔄 14 Tikungan</span>
+                        <span>📏 4,657 km</span>
+                        <span>⚡ 2 Zona DRS</span>
+                    </div>
+                </button>
+                <button type="button" class="circuit-option-card cota" onclick="enterCircuit('cota')">
+                    <div class="circuit-opt-top">
+                        <span class="circuit-flag">🇺🇸</span>
+                        <div class="circuit-opt-info">
+                            <div class="circuit-opt-name">Circuit of the Americas (COTA)</div>
+                            <div class="circuit-opt-sub">Austin, Texas • United States GP</div>
+                        </div>
+                        <span class="circuit-opt-arrow">▶</span>
+                    </div>
+                    <div class="circuit-opt-meta">
+                        <span>🔄 20 Tikungan</span>
+                        <span>📏 5,513 km</span>
+                        <span>⛰️ Tanjakan T1</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Camera Permission & Error Screen (Styled like AR Explorer Card) -->
     <div id="camera-permission-screen" class="hidden">
         <div class="cam-perm-card">
@@ -211,7 +257,8 @@
                     <circle cx="12" cy="13" r="4"></circle>
                 </svg>
             </div>
-            <h2>AR FORMULA 1 3D Explorer</h2>
+            <h2>AR FORMULA 1 
+                3D Explorer</h2>
             <p id="camera-perm-desc">Aplikasi ini memerlukan akses ke kamera perangkat Anda untuk memindai marker atau
                 QR code dan memunculkan mobil balap 3D di dunia nyata.</p>
             <p id="camera-perm-note" class="cam-perm-note"></p>

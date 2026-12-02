@@ -1193,3 +1193,148 @@ body.rumble {
     border-color: rgba(74, 222, 128, 0.9);
     color: #ffffff;
 }
+
+/* ========================================================
+   MODAL PILIHAN SIRKUIT BALAP 3D (CATALUNYA / COTA)
+======================================================== */
+#circuit-picker-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 180;
+    background: rgba(5, 9, 18, 0.8);
+    backdrop-filter: blur(8px);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+}
+
+#circuit-picker-modal.show {
+    display: flex;
+}
+
+.circuit-modal-box {
+    background: #1b2333;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 24px;
+    width: 100%;
+    max-width: 430px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.circuit-modal-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.circuit-modal-desc {
+    margin: 0 0 4px 0;
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+}
+
+.circuit-modal-desc strong {
+    color: #38bdf8;
+}
+
+.circuit-option-card {
+    width: 100%;
+    text-align: left;
+    background: linear-gradient(150deg, #151e31 0%, #0e1422 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-left: 4px solid #38bdf8;
+    border-radius: 16px;
+    padding: 14px;
+    color: #f8fafc;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.circuit-option-card.catalunya {
+    border-left-color: #eab308;
+}
+
+.circuit-option-card.cota {
+    border-left-color: #ef4444;
+}
+
+.circuit-option-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.circuit-option-card:active {
+    transform: scale(0.98);
+}
+
+.circuit-opt-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.circuit-flag {
+    font-size: 1.55rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.circuit-opt-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.circuit-opt-name {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.circuit-opt-sub {
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-top: 2px;
+}
+
+.circuit-opt-arrow {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(56, 189, 248, 0.18);
+    color: #38bdf8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+}
+
+.circuit-option-card.cota .circuit-opt-arrow {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+}
+
+.circuit-opt-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.circuit-opt-meta span {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 3px 9px;
+    border-radius: 999px;
+}

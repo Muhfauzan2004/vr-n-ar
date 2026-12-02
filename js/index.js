@@ -1572,10 +1572,31 @@ function finishReset() {
     window.history.replaceState({}, '', url);
 }
 
-// Menuju Sirkuit Balap F1 Circuit de Barcelona-Catalunya
+// Buka Modal Pilihan Sirkuit (Catalunya / COTA)
 function goToCircuit() {
     const key = currentActiveModel || 'redbull';
-    window.location.href = `./sirkuit.html?model=${encodeURIComponent(key)}`;
+    const vNameEl = document.getElementById('circuit-vehicle-name');
+    if (vNameEl && VEHICLES[key]) {
+        vNameEl.innerText = VEHICLES[key].name;
+    }
+    const modal = document.getElementById('circuit-picker-modal');
+    if (modal) {
+        modal.classList.add('show');
+    } else {
+        window.location.href = `./sirkuit.html?model=${encodeURIComponent(key)}&circuit=catalunya`;
+    }
+}
+
+function closeCircuitPickerModal() {
+    const modal = document.getElementById('circuit-picker-modal');
+    if (modal) modal.classList.remove('show');
+}
+
+function enterCircuit(circuitKey) {
+    const key = currentActiveModel || 'redbull';
+    const cKey = (circuitKey === 'cota') ? 'cota' : 'catalunya';
+    closeCircuitPickerModal();
+    window.location.href = `./sirkuit.html?model=${encodeURIComponent(key)}&circuit=${encodeURIComponent(cKey)}`;
 }
 
 // ========================================================
