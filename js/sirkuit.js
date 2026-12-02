@@ -1097,7 +1097,14 @@
                 } else if (carKey === 'ducati') {
                     const wheelMeshes = [];
                     root.traverse((c) => {
-                        if (c.isMesh && c.material && c.material.name === 'Part8_Mat') wheelMeshes.push(c);
+                        if (c.isMesh && c.material && c.material.name === 'Part10_Mat') {
+                            // Hapus/sembunyikan paddock stand belakang bawaan Ducati
+                            c.visible = false;
+                            c.castShadow = false;
+                            c.receiveShadow = false;
+                        } else if (c.isMesh && c.material && c.material.name === 'Part8_Mat') {
+                            wheelMeshes.push(c);
+                        }
                     });
                     wheelMeshes.forEach((wm) => {
                         const res = repivotCircuitWheel(wm);
@@ -1371,6 +1378,7 @@
 
         // Animasi Loop Balapan
         const clock = new THREE.Clock();
+        let motoLeanAngle = 0.0;
 
         function animate() {
             requestAnimationFrame(animate);
@@ -1459,8 +1467,24 @@
                 const actualLookAheadPos = lookAheadPos.clone().addScaledVector(normalRight, currentLateralOffset);
                 carModel.lookAt(actualLookAheadPos.x, actualCarPos.y, actualLookAheadPos.z);
 
-                // Animasi visual moncong menoleh (yaw) & suspensi miring (body roll) saat belok
-                if (Math.abs(steeringVisualAngle) > 0.005) {
+                if (selectedCarKey === 'ducati') {
+                    // MotoGP Lean Angle: motor miring ke dalam tikungan (otomatis ikut tikungan sirkuit + kemudi kiri/kanan)
+                    const lookFurtherPos = trackCurve.getPointAt((trackProgress + 0.009) % 1.0);
+                    const tangentAhead = lookFurtherPos.sub(lookAheadPos).normalize();
+                    const curveCrossY = tangent.x * tangentAhead.z - tangent.z * tangentAhead.x;
+                    const curveLean = Math.max(-0.68, Math.min(0.68, curveCrossY * 6.5));
+                    const steerLean = steeringVisualAngle * 1.15;
+                    const targetMotoLean = Math.max(-0.78, Math.min(0.78, curveLean + steerLean));
+                    motoLeanAngle += (targetMotoLean - motoLeanAngle) * 0.12;
+
+                    if (Math.abs(steeringVisualAngle) > 0.005) {
+                        carModel.rotateY(-steeringVisualAngle * 0.35);
+                    }
+                    if (Math.abs(motoLeanAngle) > 0.003) {
+                        carModel.rotateZ(motoLeanAngle);
+                    }
+                } else if (Math.abs(steeringVisualAngle) > 0.005) {
+                    // Animasi visual moncong menoleh (yaw) & suspensi miring (body roll) saat mobil F1 belok
                     carModel.rotateY(-steeringVisualAngle * 0.35);
                     carModel.rotateZ(-steeringVisualAngle * 0.10);
                 }

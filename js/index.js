@@ -863,7 +863,14 @@ function setupARWheelSpin() {
         } else if (currentActiveModel === 'ducati') {
             const wheelMeshes = [];
             root.traverse((c) => {
-                if (c.isMesh && c.material && c.material.name === 'Part8_Mat') wheelMeshes.push(c);
+                if (c.isMesh && c.material && c.material.name === 'Part10_Mat') {
+                    // Hapus/sembunyikan paddock stand belakang bawaan Ducati
+                    c.visible = false;
+                    c.castShadow = false;
+                    c.receiveShadow = false;
+                } else if (c.isMesh && c.material && c.material.name === 'Part8_Mat') {
+                    wheelMeshes.push(c);
+                }
             });
             wheelMeshes.forEach((wm) => {
                 const res = repivotARObject(wm, wm.parent, Vec3, GroupCtor);
