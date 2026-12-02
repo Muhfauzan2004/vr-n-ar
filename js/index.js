@@ -88,7 +88,7 @@ const VEHICLES = {
         weight: '157 kg (FIM)',
         engine: '1.000 cc 90° V4 Desmodromic DOHC • Ducati Seamless Transmission (6-Speed)',
         championship: 'Juara Dunia Pembalap & Konstruktor MotoGP 2025 — Gelar Dunia ke-9 Marc Márquez (7x MotoGP), dikunci di GP Jepang (Motegi) dengan 5 seri tersisa',
-        fact: 'Menandai comeback bersejarah Marc Márquez meraih gelar juara dunia pertamanya sejak 2019 sekaligus gelar perdananya bersama tim pabrikan Ducati Lenovo. Mengandalkan mesin V4 Desmodromic 250+ HP, rem karbon Brembo, dan aerodinamika agresif, GP25 mendominasi balapan Utama maupun Sprint sepanjang musim 2025.'
+        fact: 'Menandai comeback bersejarah Marc "The Baby Alien" Márquez setelah 6 tahun menanti sejak 2019 — langsung menyabet gelar juara dunia ke-9 di musim debutnya bersama tim pabrikan Ducati Lenovo. Mengandalkan mesin V4 Desmodromic 250+ HP, rem karbon Brembo, dan aerodinamika agresif, GP25 mendominasi balapan Utama maupun Sprint sepanjang musim 2025.'
     }
 };
 
