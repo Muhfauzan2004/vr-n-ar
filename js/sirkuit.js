@@ -105,6 +105,14 @@
             hudF1Meta.style.display = 'none';
         }
 
+        // Di MotoGP (Ducati) tidak ada fitur DRS -> sembunyikan tombol DRS & perbarui hint keyboard
+        if (selectedCarKey === 'ducati') {
+            const drsBtnEl = document.getElementById('drs-toggle');
+            if (drsBtnEl) drsBtnEl.style.display = 'none';
+            const driveHintEl = document.querySelector('.drive-hint');
+            if (driveHintEl) driveHintEl.innerHTML = '🏍️ <b>Kemudi:</b> W/A/S/D atau Panah Keyboard';
+        }
+
         // Setup Three.js Scene
         const canvas = document.getElementById('webgl-canvas');
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -1306,7 +1314,7 @@
                     isBrake = true;
                     document.getElementById('btn-brake')?.classList.add('active');
                 }
-                if (e.code === 'Space') {
+                if (e.code === 'Space' && selectedCarKey !== 'ducati') {
                     toggleDRS();
                 }
                 if (e.code === 'KeyC') {
@@ -1362,6 +1370,7 @@
         }
 
         function toggleDRS() {
+            if (selectedCarKey === 'ducati') return;
             drsActive = !drsActive;
             const btn = document.getElementById('drs-toggle');
             if (drsActive) {
