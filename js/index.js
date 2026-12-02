@@ -1215,6 +1215,8 @@ if ('BarcodeDetector' in window) {
 
 let isProcessingFrame = false;
 let torchActive = false;
+let lastScanAttemptTime = 0;
+let scanFrameToggle = false;
 
 function checkTorchSupport() {
     if (!videoStream) return;
@@ -1335,56 +1337,67 @@ function switchCamera() {
     startCamera();
 }
 
-// Loop Deteksi QR Code di Kamera (Dual-Engine: Native Hardware BarcodeDetector + jsQR Optimized)
+// Loop Deteksi QR Code di Kamera (Throttled ~7fps, Zero Canvas Realloc, Hemat Baterai & Anti-Lag)
 async function scanLoop() {
     if (!isScanning) return;
 
-    if (!isTransitioning && !isProcessingFrame && video.readyState === video.HAVE_ENOUGH_DATA) {
+    const nowMs = performance.now();
+    const modalOpen = document.getElementById('qr-catalog-modal')?.classList.contains('show');
+    // Jeda pemindaian saat model 3D sedang tampil, transisi, atau modal QR digital terbuka agar 3D 60fps mulus
+    const scanIntervalMs = 140;
+
+    if (!currentActiveModel && !modalOpen && !isTransitioning && !isProcessingFrame &&
+        (nowMs - lastScanAttemptTime) >= scanIntervalMs &&
+        video.readyState === video.HAVE_ENOUGH_DATA) {
         isProcessingFrame = true;
+        lastScanAttemptTime = nowMs;
         let detectedData = null;
 
-        // 1. STRATEGI UTAMA: Hardware BarcodeDetector (Paling Akurat & Super Cepat ~5ms untuk Kertas Print)
+        // 1. STRATEGI UTAMA: Native Hardware BarcodeDetector (akselerasi hardware, nyaris 0% beban CPU JS)
+        let hardwareOk = false;
         if (barcodeDetector) {
             try {
                 const barcodes = await barcodeDetector.detect(video);
+                hardwareOk = true;
                 if (barcodes && barcodes.length > 0) {
                     detectedData = barcodes[0].rawValue;
                 }
             } catch (e) {
-                // fallback ke jsQR jika detector browser mengalami kendala
+                hardwareOk = false;
             }
         }
 
-        // 2. STRATEGI KEDUA: jsQR dengan Downscaling & Center-Crop Khusus Kertas Print
-        if (!detectedData) {
-            // Batasi resolusi maksimal ke 640px agar ringan 60fps & peka terhadap kertas print
-            const maxDim = 640;
+        // 2. STRATEGI KEDUA (Fallback jika BarcodeDetector tidak didukung): jsQR Ringan 480px
+        if (!detectedData && !hardwareOk) {
+            const maxDim = 480;
             const sw = video.videoWidth;
             const sh = video.videoHeight;
             const scale = Math.min(1, maxDim / Math.max(sw, sh));
+            const targetW = Math.max(1, Math.floor(sw * scale));
+            const targetH = Math.max(1, Math.floor(sh * scale));
 
-            canvas.width = Math.floor(sw * scale);
-            canvas.height = Math.floor(sh * scale);
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-            // A. Prioritas: Scan area tengah (area kotak bidik reticle)
-            // Mengisolasi satu QR code yang sedang dibidik di antara beberapa QR pada kertas print
-            const cropSize = Math.floor(Math.min(canvas.width, canvas.height) * 0.7);
-            const cropX = Math.floor((canvas.width - cropSize) / 2);
-            const cropY = Math.floor((canvas.height - cropSize) / 2);
-
-            const centerImgData = ctx.getImageData(cropX, cropY, cropSize, cropSize);
-            let code = jsQR(centerImgData.data, centerImgData.width, centerImgData.height, {
-                inversionAttempts: 'attemptBoth'
-            });
-
-            // B. Jika tidak ditemukan di kotak tengah, scan keseluruhan layar
-            if (!code) {
-                const fullImgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                code = jsQR(fullImgData.data, fullImgData.width, fullImgData.height, {
-                    inversionAttempts: 'attemptBoth'
-                });
+            // Hindari realokasi buffer canvas berulang kali tiap frame
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+                canvas.width = targetW;
+                canvas.height = targetH;
             }
+            ctx.drawImage(video, 0, 0, targetW, targetH);
+
+            // Bergantian 1x scan area tengah / 1x full layar per tick (hemat 75% CPU dibanding double-pass attemptBoth)
+            scanFrameToggle = !scanFrameToggle;
+            let imgData;
+            if (scanFrameToggle) {
+                const cropSize = Math.floor(Math.min(targetW, targetH) * 0.72);
+                const cropX = Math.floor((targetW - cropSize) / 2);
+                const cropY = Math.floor((targetH - cropSize) / 2);
+                imgData = ctx.getImageData(cropX, cropY, cropSize, cropSize);
+            } else {
+                imgData = ctx.getImageData(0, 0, targetW, targetH);
+            }
+
+            const code = jsQR(imgData.data, imgData.width, imgData.height, {
+                inversionAttempts: 'dontInvert'
+            });
 
             if (code && code.data) {
                 detectedData = code.data;
