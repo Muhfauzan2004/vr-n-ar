@@ -1,14 +1,12 @@
 // Service Worker: Caching Aset 3D & Audio agar WebAR Super Ringan & Bisa Offline
-const CACHE_NAME = 'webar-racing-v53';
+const CACHE_NAME = 'webar-racing-v54';
 
 const PRECACHE_ASSETS = [
   './index.html',
   './sirkuit.html',
-  './lembar_ar.html',
   './manifest.json',
   './css/index.css',
   './css/sirkuit.css',
-  './css/lembar_ar.css',
   './js/index.js',
   './js/cota_waypoints.js',
   './js/sirkuit.js'
