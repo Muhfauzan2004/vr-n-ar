@@ -483,9 +483,10 @@ function extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, At
         quadToZone[qi] = zone;
     }
 
-    // Langkah 4B: Hitung pusat lingkaran ban (cY, cLng) super presisi dengan 36-Bin Opposite-Pair Median
-    // 100% kebal terhadap kepadatan vertex tidak merata, tapak rata (flat-spot), dan tonjolan kecil -> 0mm goyang!
-    // Sumbu putar selalu memakai sumbu kanonik murni ('x' atau 'z') seperti RB19 & Ferrari agar tidak oleng!
+    // Langkah 4B: Hitung pusat lingkaran ban (cY, cLng) & sumbu putar eksak dari bidang sidewall luar (36-Bin)
+    // Setiap 10° hanya diwakili 1 titik terluar pada sidewall -> 100% bebas bias kepadatan vertex,
+    // sehingga ban dengan toe-in / camber / kemiringan node (seperti W15) berputar lurus tanpa goyang kiri-kanan!
+    const canonicalAxis = longIsZ ? new Vec3(1, 0, 0) : new Vec3(0, 0, 1);
     const tireVertsByZone = validZones.map(() => []);
     for (let mi = 0; mi < meshes.length; mi++) {
         const pos = meshes[mi].geometry.attributes.position;
@@ -549,9 +550,75 @@ function extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, At
                 z.center = longIsZ ? new Vec3(z.cLat, z.cY, z.cLng) : new Vec3(z.cLng, z.cY, z.cLat);
             }
         }
+
+        // Fit bidang datar sidewall luar dari 36 bin sudut berbobot sama -> sumbu putar anti-goyang kiri-kanan
+        const swMaxOut = new Float64Array(bins);
+        const swX = new Float64Array(bins);
+        const swY = new Float64Array(bins);
+        const swZ = new Float64Array(bins);
+        swMaxOut.fill(-1);
+        const rMinSw = 0.55 * z.r;
+        const rMaxSw = 0.96 * z.r;
+
+        for (let i = 0; i < n; i++) {
+            const px = pts[i * 3], py = pts[i * 3 + 1], pz = pts[i * 3 + 2];
+            const plat = longIsZ ? px : pz;
+            const plng = longIsZ ? pz : px;
+            const outDist = z.side * (plat - z.cLat);
+            if (outDist <= 0) continue;
+            const rr = Math.hypot(py - z.cY, plng - z.cLng);
+            if (rr < rMinSw || rr > rMaxSw) continue;
+            const ang = Math.atan2(py - z.cY, plng - z.cLng) + Math.PI;
+            let k = Math.floor((ang / (2 * Math.PI)) * bins);
+            if (k < 0) k = 0;
+            if (k >= bins) k = bins - 1;
+            if (outDist > swMaxOut[k]) {
+                swMaxOut[k] = outDist;
+                swX[k] = px;
+                swY[k] = py;
+                swZ[k] = pz;
+            }
+        }
+
+        let mx = 0, my = 0, mz = 0, swCnt = 0;
+        for (let k = 0; k < bins; k++) {
+            if (swMaxOut[k] > 0) {
+                mx += swX[k]; my += swY[k]; mz += swZ[k];
+                swCnt++;
+            }
+        }
+        if (swCnt >= 18) {
+            mx /= swCnt; my /= swCnt; mz /= swCnt;
+            let cxx = 0, cyy = 0, czz = 0, cxy = 0, cxz = 0, cyz = 0;
+            for (let k = 0; k < bins; k++) {
+                if (swMaxOut[k] <= 0) continue;
+                const dx = swX[k] - mx, dy = swY[k] - my, dz = swZ[k] - mz;
+                cxx += dx * dx; cyy += dy * dy; czz += dz * dz;
+                cxy += dx * dy; cxz += dx * dz; cyz += dy * dz;
+            }
+            const tr = cxx + cyy + czz;
+            if (tr > 1e-10) {
+                const m00 = tr - cxx, m11 = tr - cyy, m22 = tr - czz;
+                const m01 = -cxy, m02 = -cxz, m12 = -cyz;
+                let ax = canonicalAxis.x, ay = canonicalAxis.y, az = canonicalAxis.z;
+                for (let it = 0; it < 20; it++) {
+                    const nx = m00 * ax + m01 * ay + m02 * az;
+                    const ny = m01 * ax + m11 * ay + m12 * az;
+                    const nz = m02 * ax + m12 * ay + m22 * az;
+                    const len = Math.hypot(nx, ny, nz);
+                    if (len < 1e-12) break;
+                    ax = nx / len; ay = ny / len; az = nz / len;
+                }
+                const dot = ax * canonicalAxis.x + ay * canonicalAxis.y + az * canonicalAxis.z;
+                if (dot < 0) { ax = -ax; ay = -ay; az = -az; }
+                if (Math.abs(dot) >= 0.98) {
+                    z.axisVec = new Vec3(ax, ay, az);
+                }
+            }
+        }
     }
 
-    // Jika ada kuadran mirror-fallback, sinkronkan pusat (cY, cLng) eksak dari ban sisi seberang
+    // Jika ada kuadran mirror-fallback, sinkronkan pusat (cY, cLng) & sumbu cermin eksak dari ban sisi seberang
     for (const z of validZones) {
         if (!z.isMirrorFallback) continue;
         const opp = quadToZone[z.qi ^ 1];
@@ -559,6 +626,12 @@ function extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, At
             z.cY = opp.cY;
             z.cLng = opp.cLng;
             z.center = longIsZ ? new Vec3(z.cLat, z.cY, z.cLng) : new Vec3(z.cLng, z.cY, z.cLat);
+            if (opp.axisVec) {
+                z.axisVec = longIsZ
+                    ? new Vec3(opp.axisVec.x, -opp.axisVec.y, -opp.axisVec.z)
+                    : new Vec3(-opp.axisVec.x, -opp.axisVec.y, opp.axisVec.z);
+                z.axisVec.normalize();
+            }
         }
     }
 
@@ -732,7 +805,7 @@ function extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, At
 
         root.add(pivot);
         zonePivots.set(z.qi, { z, pivot });
-        wheels.push({ pivot, axis: longIsZ ? 'x' : 'z', dir: 1 });
+        wheels.push({ pivot, axis: longIsZ ? 'x' : 'z', axisVec: z.axisVec, dir: 1 });
     }
 
     // Rapatkan pasangan roda kiri-kanan (belakang: 0&1, depan: 2&3) jika ada celah asimetris pada model asli
