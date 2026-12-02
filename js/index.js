@@ -77,7 +77,7 @@ const VEHICLES = {
         cat: 'Ducati Lenovo • MotoGP',
         color: '#f59e0b',
         src: './assets/models/ducati_desmo.glb',
-        sound: null,
+        sound: './assets/audio/ducati.mp3',
         qr: './assets/qr/qr_ducati.png',
         tag: 'MOTOGP'
     }

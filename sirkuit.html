@@ -28,11 +28,11 @@
     <!-- Loading Screen -->
     <div id="circuit-loader">
         <div class="loader-spin"></div>
-        <div style="font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 800; color: #f8fafc;">
+        <div id="loader-title" style="font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 800; color: #f8fafc;">
             MEMASUKI CIRCUIT DE BARCELONA-CATALUNYA...
         </div>
         <div id="loader-status" style="font-size: 0.85rem; color: #94a3b8;">
-            Mengunduh Sirkuit 3D Catalunya & Model Mobil...
+            Mengunduh Sirkuit 3D & Model Kendaraan...
         </div>
     </div>
 
@@ -113,6 +113,9 @@
                 <button class="hud-btn drs-btn" id="drs-toggle" onclick="toggleDRS()">
                     ⚡ DRS BOOST
                 </button>
+                <button class="hud-btn" id="circuit-switch-btn" onclick="switchCircuit()" style="background: rgba(56, 189, 248, 0.25); border: 1px solid rgba(56, 189, 248, 0.6);" title="Ganti Sirkuit (Catalunya / COTA)">
+                    🗺️ <span id="circuit-switch-label">COTA</span>
+                </button>
                 <button class="hud-btn" id="racing-line-btn" onclick="toggleRacingLine()" style="background: rgba(34, 197, 94, 0.3); border: 1px solid rgba(34, 197, 94, 0.6);" title="Toggle 3D F1 Racing Line">
                     🏁 Line
                 </button>
@@ -129,6 +132,7 @@
     <!-- Audio Elements (Hanya Suara Mesin Mobil, Tanpa Theme Song F1) -->
     <audio id="car-engine-audio" loop preload="auto"></audio>
 
+    <script src="./js/cota_waypoints.js"></script>
     <script src="./js/sirkuit.js"></script>
 
 </body>

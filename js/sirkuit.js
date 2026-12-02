@@ -49,22 +49,56 @@
                 cat: 'Ducati Lenovo • MotoGP',
                 color: '#f59e0b',
                 src: './assets/models/ducati_desmo.glb',
-                sound: null,
+                sound: './assets/audio/ducati.mp3',
                 scale: 1.1,
                 yOffset: 0.08
             }
         };
 
-        // Ambil parameter model mobil dari URL (contoh: ?model=ferrari)
+        // Data Sirkuit 3D (Barcelona-Catalunya & Circuit of the Americas / COTA)
+        const CIRCUITS = {
+            'catalunya': {
+                name: 'Circuit de Barcelona-Catalunya',
+                subtitle: 'Barcelona-Catalunya • Spanish F1 GP',
+                src: './assets/models/circuit_de_catalunya.glb',
+                scale: 100,
+                nextKey: 'cota',
+                nextLabel: 'COTA'
+            },
+            'cota': {
+                name: 'Circuit of the Americas (COTA)',
+                subtitle: 'Circuit of the Americas • Austin US GP',
+                src: './assets/models/cota.glb',
+                scale: 100,
+                nextKey: 'catalunya',
+                nextLabel: 'Catalunya'
+            }
+        };
+
+        // Ambil parameter model & sirkuit dari URL (contoh: ?model=ducati&circuit=cota)
         const urlParams = new URLSearchParams(window.location.search);
         let selectedCarKey = urlParams.get('model') || urlParams.get('mobil') || 'redbull';
         if (!VEHICLES[selectedCarKey]) selectedCarKey = 'redbull';
         const carData = VEHICLES[selectedCarKey];
 
-        // Update HUD Info (Detail spesifikasi F1 hanya ditampilkan di halaman AR, tidak di sirkuit)
+        let selectedCircuitKey = (urlParams.get('circuit') || urlParams.get('sirkuit') || 'catalunya').toLowerCase();
+        if (!CIRCUITS[selectedCircuitKey]) selectedCircuitKey = 'catalunya';
+        const circuitData = CIRCUITS[selectedCircuitKey];
+
+        // Update HUD Info & Loader sesuai Sirkuit Aktif
+        document.title = `${circuitData.name} - 3D Racing Simulator`;
         document.getElementById('hud-car-name').innerText = carData.name;
+        document.getElementById('hud-car-cat').innerText = circuitData.subtitle;
         document.getElementById('hud-car-badge').style.borderColor = carData.color;
         document.getElementById('btn-back').href = `./index.html?model=${selectedCarKey}`;
+        const loaderTitleEl = document.getElementById('loader-title');
+        if (loaderTitleEl) loaderTitleEl.innerText = `MEMASUKI ${circuitData.name.toUpperCase()}...`;
+        const switchLabelEl = document.getElementById('circuit-switch-label');
+        if (switchLabelEl) switchLabelEl.innerText = circuitData.nextLabel;
+
+        function switchCircuit() {
+            window.location.href = `./sirkuit.html?model=${encodeURIComponent(selectedCarKey)}&circuit=${encodeURIComponent(circuitData.nextKey)}`;
+        }
 
         const hudF1Meta = document.getElementById('hud-car-f1-meta');
         if (hudF1Meta) {
@@ -309,7 +343,10 @@
     new THREE.Vector3(201.98, 5.92, 181.65),
     new THREE.Vector3(177.09, 5.91, 181.61)
 ];
-        const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal');
+        const activeTrackPoints = (selectedCircuitKey === 'cota' && typeof COTA_TRACK_POINTS !== 'undefined')
+            ? COTA_TRACK_POINTS
+            : trackPoints;
+        const trackCurve = new THREE.CatmullRomCurve3(activeTrackPoints, true, 'centripetal');
 
         // ========================================================
         // 1B. 3D DYNAMIC F1 RACING LINE (Visual Ribbon di Atas Aspal)
@@ -329,6 +366,31 @@
             // - KUNING: Transisi pengereman bertahap & Apex tikungan
             // - MERAH: Titik pengereman keras (Heavy Braking Zone masuk tikungan)
             function getLineColor(t) {
+                if (selectedCircuitKey === 'cota') {
+                    // Zona Pengereman Keras COTA (20 Tikungan sesuai layoutcota.jpg):
+                    // T1 Uphill Hairpin: 0.092-0.115, T11 Hairpin: 0.438-0.460, T12 Back Straight End: 0.648-0.670,
+                    // T15 Stadium Hairpin: 0.760-0.782, T19: 0.885-0.902, T20: 0.935-0.955
+                    if ((t >= 0.092 && t <= 0.115) ||
+                        (t >= 0.438 && t <= 0.460) ||
+                        (t >= 0.648 && t <= 0.670) ||
+                        (t >= 0.760 && t <= 0.782) ||
+                        (t >= 0.885 && t <= 0.902) ||
+                        (t >= 0.935 && t <= 0.955)) {
+                        return new THREE.Color(0xef4444); // Merah pengereman keras
+                    }
+                    // Zona Apex / Esses / Stadium (T1 exit, T3-T9 Esses, T11 exit, T12-T18 Stadium, T19-T20 apex)
+                    if ((t > 0.115 && t < 0.140) ||
+                        (t >= 0.215 && t <= 0.365) ||
+                        (t > 0.460 && t < 0.482) ||
+                        (t > 0.670 && t < 0.750) ||
+                        (t > 0.782 && t < 0.865) ||
+                        (t > 0.902 && t < 0.922) ||
+                        (t > 0.955 && t < 0.978)) {
+                        return new THREE.Color(0xfacc15); // Kuning apex
+                    }
+                    return new THREE.Color(0x22c55e); // Hijau akselerasi penuh (Main Straight & Back Straight DRS)
+                }
+
                 // Zona Pengereman Keras (Braking Zone - Sesuai Layout Resmi 14 Tikungan Barcelona-Catalunya)
                 // Turn 1-2 Elf: 0.124 - 0.143
                 // Turn 4 Repsol: 0.308 - 0.328
@@ -442,10 +504,11 @@
         }
 
         // 1. Memuat Model 3D Circuit de Barcelona-Catalunya (Skala Penuh 1:1 Nyata ~51.4MB)
-        loader.load('./assets/models/circuit_de_catalunya.glb', (gltf) => {
+        loader.load(circuitData.src, (gltf) => {
             circuitModel = gltf.scene;
             // Skala 100x untuk menyesuaikan koordinat asli FBX Sketchfab ke skala meter dunia nyata
-            circuitModel.scale.set(100, 100, 100);
+            const cs = circuitData.scale || 100;
+            circuitModel.scale.set(cs, cs, cs);
             circuitModel.updateMatrixWorld(true);
             circuitModel.traverse((child) => {
                 if (child.isMesh) {
@@ -454,15 +517,15 @@
             });
             scene.add(circuitModel);
             circuitLoaded = true;
-            document.getElementById('loader-status').innerText = `Memuat Mobil: ${carData.name}...`;
+            document.getElementById('loader-status').innerText = `Memuat Kendaraan: ${carData.name}...`;
             checkLoadComplete();
         }, (xhr) => {
             if (xhr.lengthComputable && !circuitLoaded) {
                 const p = Math.round((xhr.loaded / xhr.total) * 100);
-                document.getElementById('loader-status').innerText = `Memuat Circuit de Barcelona-Catalunya... ${p}%`;
+                document.getElementById('loader-status').innerText = `Memuat ${circuitData.name}... ${p}%`;
             }
         }, (err) => {
-            console.warn('Gagal memuat sirkuit Catalunya:', err);
+            console.warn(`Gagal memuat sirkuit ${circuitData.name}:`, err);
             circuitLoaded = true;
             checkLoadComplete();
         });
@@ -1391,21 +1454,36 @@
             const delta = clock.getDelta();
 
             if (carModel) {
-                // Kecepatan adaptif sirkuit (Sesuai Layout Resmi 14 Tikungan Spain_Circuit)
+                // Kecepatan adaptif sirkuit (Catalunya 14 tikungan / COTA 20 tikungan)
                 let speedFactor = 1.0;
-                // Tikungan tajam & zona pengereman (T1-2: 0.124-0.176, T4: 0.308-0.354, T5: 0.394-0.435, T10-11: 0.688-0.745, T12: 0.766-0.808)
-                if ((trackProgress > 0.124 && trackProgress < 0.176) || 
-                    (trackProgress > 0.308 && trackProgress < 0.354) || 
-                    (trackProgress > 0.394 && trackProgress < 0.435) || 
-                    (trackProgress > 0.688 && trackProgress < 0.745) || 
-                    (trackProgress > 0.766 && trackProgress < 0.808)) {
-                    speedFactor = 0.60; // Pengereman di tikungan tajam
-                } else if ((trackProgress >= 0.0 && trackProgress < 0.124) || 
-                           (trackProgress > 0.590 && trackProgress < 0.688) || 
-                           (trackProgress > 0.912 && trackProgress <= 1.0)) {
-                    speedFactor = 1.38; // Akselerasi penuh di trek lurus (Main Straight & Back Straight)
+                if (selectedCircuitKey === 'cota') {
+                    if ((trackProgress > 0.092 && trackProgress < 0.135) ||
+                        (trackProgress > 0.438 && trackProgress < 0.480) ||
+                        (trackProgress > 0.648 && trackProgress < 0.690) ||
+                        (trackProgress > 0.760 && trackProgress < 0.805) ||
+                        (trackProgress > 0.885 && trackProgress < 0.970)) {
+                        speedFactor = 0.58; // Pengereman tikungan tajam COTA
+                    } else if ((trackProgress >= 0.0 && trackProgress < 0.092) ||
+                               (trackProgress > 0.485 && trackProgress < 0.648)) {
+                        speedFactor = 1.40; // Akselerasi penuh Main Straight & Back Straight COTA
+                    } else {
+                        speedFactor = 1.02;
+                    }
                 } else {
-                    speedFactor = 1.05;
+                    // Tikungan tajam & zona pengereman (T1-2: 0.124-0.176, T4: 0.308-0.354, T5: 0.394-0.435, T10-11: 0.688-0.745, T12: 0.766-0.808)
+                    if ((trackProgress > 0.124 && trackProgress < 0.176) || 
+                        (trackProgress > 0.308 && trackProgress < 0.354) || 
+                        (trackProgress > 0.394 && trackProgress < 0.435) || 
+                        (trackProgress > 0.688 && trackProgress < 0.745) || 
+                        (trackProgress > 0.766 && trackProgress < 0.808)) {
+                        speedFactor = 0.60; // Pengereman di tikungan tajam
+                    } else if ((trackProgress >= 0.0 && trackProgress < 0.124) || 
+                               (trackProgress > 0.590 && trackProgress < 0.688) || 
+                               (trackProgress > 0.912 && trackProgress <= 1.0)) {
+                        speedFactor = 1.38; // Akselerasi penuh di trek lurus (Main Straight & Back Straight)
+                    } else {
+                        speedFactor = 1.05;
+                    }
                 }
 
                 // 1. Logika Kecepatan Berdasarkan Pedal Gas & Rem Pengguna
@@ -1473,14 +1551,14 @@
                 carModel.lookAt(actualLookAheadPos.x, actualCarPos.y, actualLookAheadPos.z);
 
                 if (selectedCarKey === 'ducati') {
-                    // MotoGP Lean Angle: motor miring ke dalam tikungan (otomatis ikut tikungan sirkuit + kemudi kiri/kanan)
+                    // MotoGP Lean Angle ekstrem 55°-60° (0.96 - 1.047 rad) saat menikung di sirkuit + kemudi kiri/kanan
                     const lookFurtherPos = trackCurve.getPointAt((trackProgress + 0.009) % 1.0);
                     const tangentAhead = lookFurtherPos.sub(lookAheadPos).normalize();
                     const curveCrossY = tangent.x * tangentAhead.z - tangent.z * tangentAhead.x;
-                    const curveLean = Math.max(-0.68, Math.min(0.68, curveCrossY * 6.5));
-                    const steerLean = steeringVisualAngle * 1.15;
-                    const targetMotoLean = Math.max(-0.78, Math.min(0.78, curveLean + steerLean));
-                    motoLeanAngle += (targetMotoLean - motoLeanAngle) * 0.12;
+                    const curveLean = Math.max(-0.98, Math.min(0.98, curveCrossY * 9.5)); // hingga ~56° otomatis di tikungan
+                    const steerLean = steeringVisualAngle * 1.45; // tambahan kemiringan saat belok manual
+                    const targetMotoLean = Math.max(-1.047, Math.min(1.047, curveLean + steerLean)); // maksimal 60° (1.047 rad)
+                    motoLeanAngle += (targetMotoLean - motoLeanAngle) * 0.14;
 
                     if (Math.abs(steeringVisualAngle) > 0.005) {
                         carModel.rotateY(-steeringVisualAngle * 0.35);
