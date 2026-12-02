@@ -862,15 +862,20 @@ function setupARWheelSpin() {
             });
         } else if (currentActiveModel === 'ducati') {
             const wheelMeshes = [];
+            const paddockObjs = [];
             root.traverse((c) => {
-                if (c.isMesh && c.material && c.material.name === 'Part10_Mat') {
-                    // Hapus/sembunyikan paddock stand belakang bawaan Ducati
-                    c.visible = false;
-                    c.castShadow = false;
-                    c.receiveShadow = false;
+                if ((c.name && /Part10/i.test(c.name)) ||
+                    (c.isMesh && c.material && c.material.name && /Part10/i.test(c.material.name))) {
+                    paddockObjs.push(c);
                 } else if (c.isMesh && c.material && c.material.name === 'Part8_Mat') {
                     wheelMeshes.push(c);
                 }
+            });
+            paddockObjs.forEach((p) => {
+                p.visible = false;
+                p.castShadow = false;
+                p.receiveShadow = false;
+                if (p.parent) p.parent.remove(p);
             });
             wheelMeshes.forEach((wm) => {
                 const res = repivotARObject(wm, wm.parent, Vec3, GroupCtor);
@@ -879,6 +884,9 @@ function setupARWheelSpin() {
                     pivots.push({ pivot: res.pivot, axis: 'x', dir: 1 });
                 }
             });
+            if (typeof mvScene.queueRender === 'function') {
+                mvScene.queueRender();
+            }
         } else {
             const baked = extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, AttrCtor);
             pivots.push(...baked);
