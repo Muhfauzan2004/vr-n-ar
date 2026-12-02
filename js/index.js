@@ -1503,7 +1503,6 @@ function renderQrCatalog() {
 
         const isMoto = key === 'ducati';
         const meta = qrMeta[key] || { num: 'AR', shortSpec: data.cat };
-        const safeFilename = `QR_${data.name.replace(/[^A-Za-z0-9]+/g, '_')}.png`;
 
         card.innerHTML = `
             <div class="qr-item-glow"></div>
@@ -1517,14 +1516,14 @@ function renderQrCatalog() {
                 </div>
                 <span class="qr-item-tag ${isMoto ? 'motogp' : ''}">${data.tag || 'PATTERN'}</span>
             </div>
-            <div class="qr-marker-stage">
+            <div class="qr-marker-stage" data-qr-key="${key}">
                 <span class="qr-corner tl"></span>
                 <span class="qr-corner tr"></span>
                 <span class="qr-corner bl"></span>
                 <span class="qr-corner br"></span>
                 <div class="qr-item-preview">
                     <div class="qr-marker-blackbox">
-                        <img src="${data.qr}" alt="QR ${data.name}" loading="lazy">
+                        <img src="${data.qr}" alt="QR ${data.name}" loading="lazy" draggable="false">
                         <div class="qr-scan-beam"></div>
                     </div>
                     <div class="qr-marker-footer">
@@ -1534,11 +1533,13 @@ function renderQrCatalog() {
                 </div>
             </div>
             <div class="qr-item-caption">${meta.shortSpec}</div>
-            <div class="qr-item-actions">
-                <a class="qr-btn-download" href="${data.qr}" download="${safeFilename}">⬇ Unduh Marker</a>
-                <button type="button" class="qr-btn-simulate" onclick="simulateQrScan('${key}')">▶ Simulasi Scan</button>
-            </div>
+            <div class="qr-drag-hint">👆 Tahan lama QR lalu geser ke kotak scanner</div>
         `;
+
+        const stageEl = card.querySelector('.qr-marker-stage');
+        if (stageEl) {
+            attachQrLongPressDrag(stageEl, key, data, accentColor);
+        }
         fragment.appendChild(card);
     });
 
@@ -1546,6 +1547,178 @@ function renderQrCatalog() {
     listEl.appendChild(fragment);
     qrCatalogRendered = true;
 }
+
+// ========================================================
+// LONG-PRESS & DRAG QR DIGITAL KE KOTAK SCANNER RETICLE
+// ========================================================
+let activeQrDrag = null;
+const DEFAULT_SCANNER_INSTRUCTION = 'Arahkan Kamera ke QR Code Kendaraan';
+
+function setScannerInstructionText(text, isReady = false) {
+    const el = document.querySelector('.scanner-instruction');
+    if (!el) return;
+    el.innerText = text;
+    el.classList.toggle('drag-ready', isReady);
+}
+
+function isPointInsideReticle(clientX, clientY) {
+    const reticle = document.querySelector('.reticle-container');
+    const pad = 34; // Margin toleransi nyaman untuk jari di layar sentuh
+    if (reticle) {
+        const r = reticle.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+            return (
+                clientX >= r.left - pad &&
+                clientX <= r.right + pad &&
+                clientY >= r.top - pad &&
+                clientY <= r.bottom + pad
+            );
+        }
+    }
+    const cx = window.innerWidth * 0.5;
+    const cy = window.innerHeight * 0.5;
+    return Math.abs(clientX - cx) <= 150 && Math.abs(clientY - cy) <= 150;
+}
+
+function createQrDragGhost(key, data, accentColor, x, y) {
+    removeQrDragGhost();
+    const ghost = document.createElement('div');
+    ghost.id = 'qr-drag-ghost';
+    ghost.style.setProperty('--team-accent', accentColor);
+    ghost.innerHTML = `
+        <div class="qr-ghost-card">
+            <div class="qr-ghost-blackbox">
+                <img src="${data.qr}" alt="QR ${data.name}" draggable="false">
+            </div>
+            <div class="qr-ghost-label">${data.name}</div>
+        </div>
+    `;
+    ghost.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    document.body.appendChild(ghost);
+    return ghost;
+}
+
+function removeQrDragGhost() {
+    const existing = document.getElementById('qr-drag-ghost');
+    if (existing) existing.remove();
+}
+
+function attachQrLongPressDrag(stageEl, key, data, accentColor) {
+    let holdTimer = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let trackingPointerId = null;
+
+    stageEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    const clearHold = () => {
+        if (holdTimer) {
+            clearTimeout(holdTimer);
+            holdTimer = null;
+        }
+        stageEl.classList.remove('holding');
+        trackingPointerId = null;
+    };
+
+    stageEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        clearHold();
+        trackingPointerId = e.pointerId;
+        startX = lastX = e.clientX;
+        startY = lastY = e.clientY;
+        stageEl.classList.add('holding');
+
+        holdTimer = setTimeout(() => {
+            holdTimer = null;
+            stageEl.classList.remove('holding');
+            if (navigator.vibrate) {
+                try { navigator.vibrate(25); } catch (err) {}
+            }
+            const modal = document.getElementById('qr-catalog-modal');
+            if (modal) modal.classList.add('dragging-qr');
+
+            const ghost = createQrDragGhost(key, data, accentColor, lastX, lastY);
+            const over = isPointInsideReticle(lastX, lastY);
+            activeQrDrag = { key, pointerId: trackingPointerId, ghost, over };
+
+            const reticle = document.querySelector('.reticle-container');
+            if (reticle) reticle.classList.toggle('locked', over);
+            ghost.classList.toggle('over-reticle', over);
+            setScannerInstructionText(
+                over ? '✅ QR Terdeteksi! Lepaskan untuk Memunculkan 3D' : 'Geser QR ke dalam kotak scanner lalu lepaskan',
+                over
+            );
+        }, 280);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (trackingPointerId === null || e.pointerId !== trackingPointerId) return;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        if (holdTimer) {
+            if (Math.hypot(lastX - startX, lastY - startY) > 10) {
+                clearHold(); // Pengguna sedang scroll daftar modal
+            }
+            return;
+        }
+
+        if (activeQrDrag && activeQrDrag.pointerId === e.pointerId) {
+            activeQrDrag.ghost.style.transform = `translate3d(${lastX}px, ${lastY}px, 0) translate(-50%, -50%)`;
+            const over = isPointInsideReticle(lastX, lastY);
+            if (over !== activeQrDrag.over) {
+                activeQrDrag.over = over;
+                activeQrDrag.ghost.classList.toggle('over-reticle', over);
+                const reticle = document.querySelector('.reticle-container');
+                if (reticle) reticle.classList.toggle('locked', over);
+                setScannerInstructionText(
+                    over ? '✅ QR Terdeteksi! Lepaskan untuk Memunculkan 3D' : 'Geser QR ke dalam kotak scanner lalu lepaskan',
+                    over
+                );
+            }
+        }
+    });
+
+    const finishPointer = (e) => {
+        if (trackingPointerId === null || e.pointerId !== trackingPointerId) return;
+        if (holdTimer) {
+            clearHold();
+            return;
+        }
+        if (activeQrDrag && activeQrDrag.pointerId === e.pointerId) {
+            const droppedOver = isPointInsideReticle(e.clientX, e.clientY);
+            const dropKey = activeQrDrag.key;
+            activeQrDrag = null;
+            trackingPointerId = null;
+
+            removeQrDragGhost();
+            const reticle = document.querySelector('.reticle-container');
+            if (reticle) reticle.classList.remove('locked');
+            setScannerInstructionText(DEFAULT_SCANNER_INSTRUCTION, false);
+
+            const modal = document.getElementById('qr-catalog-modal');
+            if (modal) modal.classList.remove('dragging-qr');
+
+            if (droppedOver) {
+                simulateQrScan(dropKey);
+            }
+        } else {
+            clearHold();
+        }
+    };
+
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
+}
+
+// Cegah scroll halaman saat pengguna sedang menggeser QR di layar sentuh
+window.addEventListener('touchmove', (e) => {
+    if (activeQrDrag) {
+        e.preventDefault();
+    }
+}, { passive: false });
 
 function openQrCatalogModal() {
     renderQrCatalog();
