@@ -73,13 +73,22 @@ const VEHICLES = {
         fact: 'Menjadi kejutan terbesar F1 2023 setelah melesat dari peringkat 7 musim 2022 ke barisan podium sejak seri pembuka Bahrain dan mengantar Fernando Alonso meraih podium ke-100 sepanjang kariernya di GP Arab Saudi.'
     },
     'ducati': {
-        name: 'Ducati Desmosedici GP',
+        name: 'Ducati Desmosedici GP25',
         cat: 'Ducati Lenovo • MotoGP',
         color: '#f59e0b',
         src: './assets/models/ducati_desmo.glb',
         sound: './assets/audio/ducati.mp3',
         qr: './assets/qr/qr_ducati.png',
-        tag: 'MOTOGP'
+        tag: 'MOTOGP',
+        year: '2025 (Musim MotoGP 2025)',
+        drivers: 'Marc Márquez (#93) & Francesco Bagnaia (#63)',
+        hp: '250+ HP',
+        topSpeed: '350+ km/jam',
+        accel: '~2,6 detik',
+        weight: '157 kg (FIM)',
+        engine: '1.000 cc 90° V4 Desmodromic DOHC • Ducati Seamless Transmission (6-Speed)',
+        championship: 'Juara Dunia Pembalap & Konstruktor MotoGP 2025 — Gelar Dunia ke-9 Marc Márquez (7x MotoGP), dikunci di GP Jepang (Motegi) dengan 5 seri tersisa',
+        fact: 'Menandai comeback bersejarah Marc Márquez meraih gelar juara dunia pertamanya sejak 2019 sekaligus gelar perdananya bersama tim pabrikan Ducati Lenovo. Mengandalkan mesin V4 Desmodromic 250+ HP, rem karbon Brembo, dan aerodinamika agresif, GP25 mendominasi balapan Utama maupun Sprint sepanjang musim 2025.'
     }
 };
 
@@ -143,7 +152,10 @@ function updateF1InfoCard(data) {
         if (f1InfoChampionship) f1InfoChampionship.innerText = data.championship || '-';
         if (f1InfoFact) f1InfoFact.innerText = data.fact || '-';
         f1InfoCard.style.borderLeftColor = data.color || '#0284c7';
-        if (f1InfoTag) f1InfoTag.style.color = data.color === '#00594f' ? '#2dd4bf' : (data.color || '#38bdf8');
+        if (f1InfoTag) {
+            f1InfoTag.innerText = data.tag === 'MOTOGP' ? '🏍️ SPESIFIKASI & FAKTA MOTOGP' : '🏎️ SPESIFIKASI & FAKTA F1';
+            f1InfoTag.style.color = data.color === '#00594f' ? '#2dd4bf' : (data.color || '#38bdf8');
+        }
         f1InfoCard.classList.add('collapsed');
         if (f1InfoToggleBtn) f1InfoToggleBtn.innerText = 'Lihat Detail ▴';
         f1InfoCard.classList.add('show');
@@ -1613,7 +1625,7 @@ function renderQrCatalog() {
         ferrari: { num: '#16', shortSpec: '1.000 HP • 350 km/j' },
         mercedes: { num: '#44', shortSpec: '1.000+ HP • 352 km/j' },
         astonmartin: { num: '#14', shortSpec: '1.000 HP • 348 km/j' },
-        ducati: { num: '#1', shortSpec: 'MotoGP • Desmosedici V4' }
+        ducati: { num: '#93', shortSpec: '250+ HP • 350+ km/j' }
     };
 
     const fragment = document.createDocumentFragment();

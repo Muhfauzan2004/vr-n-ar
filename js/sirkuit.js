@@ -45,7 +45,7 @@
                 drivers: 'Fernando Alonso & Lance Stroll'
             },
             'ducati': {
-                name: 'Ducati Desmosedici GP',
+                name: 'Ducati Desmosedici GP25',
                 cat: 'Ducati Lenovo • MotoGP',
                 color: '#f59e0b',
                 src: './assets/models/ducati_desmo.glb',
