@@ -642,6 +642,7 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
         });
     } else if (carKey === 'ducati') {
         const wheelMeshes = [];
+        const extraSpinMeshes = []; // Part9_Mat (Velg) & Part6_Mat (Cakram + Gerigi)
         const paddockObjs = [];
         root.traverse((c) => {
             if ((c.name && /Part10/i.test(c.name)) ||
@@ -649,6 +650,8 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                 paddockObjs.push(c);
             } else if (c.isMesh && c.material && c.material.name === 'Part8_Mat') {
                 wheelMeshes.push(c);
+            } else if (c.isMesh && c.material && (c.material.name === 'Part9_Mat' || c.material.name === 'Part6_Mat')) {
+                extraSpinMeshes.push(c);
             }
         });
         paddockObjs.forEach((p) => {
@@ -657,10 +660,119 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
             p.receiveShadow = false;
             if (p.parent) p.parent.remove(p);
         });
+
+        const wheelEntries = [];
         wheelMeshes.forEach((wm) => {
             const res = repivotARObject(wm, wm.parent, Vec3, GroupCtor);
-            if (res) pivots.push({ pivot: res.pivot, axis: 'x', dir: 1 });
+            if (res) {
+                res.pivot.updateMatrixWorld(true);
+                const worldCenter = new Vec3(
+                    (res.box.min.x + res.box.max.x) * 0.5,
+                    (res.box.min.y + res.box.max.y) * 0.5,
+                    (res.box.min.z + res.box.max.z) * 0.5
+                );
+                wheelEntries.push({
+                    pivot: res.pivot,
+                    worldCenter,
+                    invWorld: res.pivot.matrixWorld.clone().invert()
+                });
+                pivots.push({ pivot: res.pivot, axis: 'x', dir: 1 });
+            }
         });
+
+        // Pisahkan Velg (Part9_Mat) serta Cakram & Gerigi (Part6_Mat) ke pivot roda depan & belakang agar ikut berputar serempak!
+        if (wheelEntries.length >= 2 && extraSpinMeshes.length > 0) {
+            const v0 = new Vec3(), v1 = new Vec3(), v2 = new Vec3();
+            const n0 = new Vec3();
+            const cWorld = new Vec3();
+
+            extraSpinMeshes.forEach((mesh) => {
+                const geom = mesh.geometry;
+                if (!geom || !geom.attributes || !geom.attributes.position) return;
+                mesh.updateMatrixWorld(true);
+                const pos = geom.attributes.position;
+                const norm = geom.attributes.normal;
+                const uv = geom.attributes.uv;
+                const idx = geom.index;
+                const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+
+                const meshToPivots = wheelEntries.map((we) => we.invWorld.clone().multiply(mesh.matrixWorld));
+                const buckets = wheelEntries.map(() => ({ pos: [], norm: [], uv: [], hasNorm: !!norm, hasUv: !!uv }));
+
+                for (let t = 0; t < triCount; t++) {
+                    const i0 = idx ? idx.getX(t * 3) : t * 3;
+                    const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+                    const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+
+                    v0.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
+                    v1.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
+                    v2.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
+                    cWorld.set(
+                        (v0.x + v1.x + v2.x) / 3,
+                        (v0.y + v1.y + v2.y) / 3,
+                        (v0.z + v1.z + v2.z) / 3
+                    );
+
+                    // Pilih roda (depan / belakang) terdekat dengan segitiga ini
+                    let bestIdx = 0;
+                    let bestDistSq = Infinity;
+                    for (let wi = 0; wi < wheelEntries.length; wi++) {
+                        const wc = wheelEntries[wi].worldCenter;
+                        const dx = cWorld.x - wc.x;
+                        const dy = cWorld.y - wc.y;
+                        const dz = cWorld.z - wc.z;
+                        const d2 = dx * dx + dy * dy + dz * dz;
+                        if (d2 < bestDistSq) {
+                            bestDistSq = d2;
+                            bestIdx = wi;
+                        }
+                    }
+
+                    const m2p = meshToPivots[bestIdx];
+                    const b = buckets[bestIdx];
+                    const inds = [i0, i1, i2];
+                    for (let k = 0; k < 3; k++) {
+                        v0.fromBufferAttribute(pos, inds[k]).applyMatrix4(m2p);
+                        b.pos.push(v0.x, v0.y, v0.z);
+                        if (norm) {
+                            n0.fromBufferAttribute(norm, inds[k]).transformDirection(m2p);
+                            b.norm.push(n0.x, n0.y, n0.z);
+                        }
+                        if (uv) {
+                            b.uv.push(uv.getX(inds[k]), uv.getY(inds[k]));
+                        }
+                    }
+                }
+
+                // Pasang pecahan velg/cakram/gerigi ke masing-masing pivot roda dan sembunyikan mesh gabungan aslinya
+                let attachedAny = false;
+                for (let wi = 0; wi < wheelEntries.length; wi++) {
+                    const b = buckets[wi];
+                    if (b.pos.length === 0) continue;
+                    const g = new GeomCtor();
+                    g.setAttribute('position', new AttrCtor(new Float32Array(b.pos), 3));
+                    if (b.hasNorm && b.norm.length > 0) {
+                        g.setAttribute('normal', new AttrCtor(new Float32Array(b.norm), 3));
+                    } else {
+                        g.computeVertexNormals();
+                    }
+                    if (b.hasUv && b.uv.length > 0) {
+                        g.setAttribute('uv', new AttrCtor(new Float32Array(b.uv), 2));
+                    }
+                    const partMesh = new MeshCtor(g, mesh.material);
+                    partMesh.castShadow = true;
+                    partMesh.receiveShadow = true;
+                    wheelEntries[wi].pivot.add(partMesh);
+                    attachedAny = true;
+                }
+                if (attachedAny) {
+                    mesh.visible = false;
+                    mesh.castShadow = false;
+                    mesh.receiveShadow = false;
+                }
+            });
+        }
+
         if (typeof onRenderHint === 'function') onRenderHint();
     } else {
         const fallbackWheels = [];
