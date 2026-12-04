@@ -782,10 +782,9 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                 }
                 if (attachedAny) {
                     if (stayIdx.length > 0) {
-                        // Sisakan gir depan kecil di poros mesin (dan putar di tempat pada porosnya sendiri!)
+                        // Sisakan gir depan kecil tetap diam di posisi aslinya di dalam mesin
+                        // (jangan di-repivot dengan buffer posisi lama agar tidak mengorbit keluar fairing)
                         geom.setIndex(stayIdx);
-                        const engRes = repivotARObject(mesh, mesh.parent, Vec3, GroupCtor);
-                        if (engRes) pivots.push({ pivot: engRes.pivot, axis: 'x', dir: 2.2 });
                     } else {
                         mesh.visible = false;
                         mesh.castShadow = false;
