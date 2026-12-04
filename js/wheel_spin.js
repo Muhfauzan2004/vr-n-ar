@@ -37,6 +37,7 @@ function repivotARObject(obj, parent, Vec3, GroupCtor) {
     const pivot = new GroupCtor();
     pivot.position.copy(localCenter);
     parent.add(pivot);
+    pivot.updateMatrixWorld(true);
 
     // Pindahkan obj ke dalam pivot sambil mempertahankan posisi dunia aktualnya
     if (typeof pivot.attach === 'function') {
@@ -632,13 +633,12 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
     const pivots = [];
 
     if (carKey === 'ferrari') {
-        const wheelNodes = [];
+        // Ke-4 node WHEEL_LF/RF/LR/RR Ferrari sudah memiliki origin tepat di (0,0,0) as rodanya sendiri!
+        // Putar langsung pada node aslinya agar terbebas dari distorsi matrix attach() pada HUB_RF di Three.js r128.
         root.traverse((c) => {
-            if (c.name && /^WHEEL_(LF|RF|LR|RR)/i.test(c.name)) wheelNodes.push(c);
-        });
-        wheelNodes.forEach((wn) => {
-            const res = repivotARObject(wn, wn.parent, Vec3, GroupCtor);
-            if (res) pivots.push({ pivot: res.pivot, axis: 'x', dir: 1 });
+            if (c.name && /^WHEEL_(LF|RF|LR|RR)/i.test(c.name)) {
+                pivots.push({ pivot: c, axis: 'x', dir: 1 });
+            }
         });
     } else if (carKey === 'ducati') {
         const wheelMeshes = [];
