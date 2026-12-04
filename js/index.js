@@ -146,7 +146,11 @@ function setupARWheelSpin() {
                 const spinStep = dt * 11.5;
                 for (let i = 0; i < arWheelPivots.length; i++) {
                     const w = arWheelPivots[i];
-                    if (w.axisVec && typeof w.pivot.rotateOnAxis === 'function') {
+                    if (w.chainTextures) {
+                        for (let t = 0; t < w.chainTextures.length; t++) {
+                            w.chainTextures[t].offset.x = (w.chainTextures[t].offset.x + spinStep * w.speedScale) % 1;
+                        }
+                    } else if (w.axisVec && typeof w.pivot.rotateOnAxis === 'function') {
                         w.pivot.rotateOnAxis(w.axisVec, spinStep * w.dir);
                     } else {
                         w.pivot.rotation[w.axis] += spinStep * w.dir;

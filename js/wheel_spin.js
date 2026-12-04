@@ -643,6 +643,7 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
     } else if (carKey === 'ducati') {
         const wheelMeshes = [];
         const extraSpinMeshes = []; // Part9_Mat (Velg) & Part6_Mat (Cakram + Gerigi)
+        const chainMeshes = [];     // Part5_Mat (Rantai Emas - UV scrolling!)
         const paddockObjs = [];
         root.traverse((c) => {
             if ((c.name && /Part10/i.test(c.name)) ||
@@ -652,6 +653,8 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                 wheelMeshes.push(c);
             } else if (c.isMesh && c.material && (c.material.name === 'Part9_Mat' || c.material.name === 'Part6_Mat')) {
                 extraSpinMeshes.push(c);
+            } else if (c.isMesh && c.material && c.material.name === 'Part5_Mat') {
+                chainMeshes.push(c);
             }
         });
         paddockObjs.forEach((p) => {
@@ -671,16 +674,23 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                     (res.box.min.y + res.box.max.y) * 0.5,
                     (res.box.min.z + res.box.max.z) * 0.5
                 );
+                const worldRadius = Math.max(
+                    (res.box.max.y - res.box.min.y) * 0.5,
+                    (res.box.max.z - res.box.min.z) * 0.5,
+                    (res.box.max.x - res.box.min.x) * 0.5
+                );
                 wheelEntries.push({
                     pivot: res.pivot,
                     worldCenter,
+                    worldRadius,
                     invWorld: res.pivot.matrixWorld.clone().invert()
                 });
                 pivots.push({ pivot: res.pivot, axis: 'x', dir: 1 });
             }
         });
 
-        // Pisahkan Velg (Part9_Mat) serta Cakram & Gerigi (Part6_Mat) ke pivot roda depan & belakang agar ikut berputar serempak!
+        // Pisahkan Velg (Part9_Mat) & Cakram/Gerigi roda (Part6_Mat) yang berada DI DALAM radius roda saja!
+        // Gir depan kecil di mesin (yang di luar radius roda) dibiarkan tetap di poros mesin agar tidak melayang keluar!
         if (wheelEntries.length >= 2 && extraSpinMeshes.length > 0) {
             const v0 = new Vec3(), v1 = new Vec3(), v2 = new Vec3();
             const n0 = new Vec3();
@@ -698,6 +708,7 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
 
                 const meshToPivots = wheelEntries.map((we) => we.invWorld.clone().multiply(mesh.matrixWorld));
                 const buckets = wheelEntries.map(() => ({ pos: [], norm: [], uv: [], hasNorm: !!norm, hasUv: !!uv }));
+                const stayIdx = [];
 
                 for (let t = 0; t < triCount; t++) {
                     const i0 = idx ? idx.getX(t * 3) : t * 3;
@@ -713,38 +724,42 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                         (v0.z + v1.z + v2.z) / 3
                     );
 
-                    // Pilih roda (depan / belakang) terdekat dengan segitiga ini
-                    let bestIdx = 0;
+                    // Hanya masukkan ke pivot roda jika segitiga berada di dalam 88% radius roda tersebut!
+                    let bestIdx = -1;
                     let bestDistSq = Infinity;
                     for (let wi = 0; wi < wheelEntries.length; wi++) {
-                        const wc = wheelEntries[wi].worldCenter;
-                        const dx = cWorld.x - wc.x;
-                        const dy = cWorld.y - wc.y;
-                        const dz = cWorld.z - wc.z;
+                        const we = wheelEntries[wi];
+                        const dx = cWorld.x - we.worldCenter.x;
+                        const dy = cWorld.y - we.worldCenter.y;
+                        const dz = cWorld.z - we.worldCenter.z;
                         const d2 = dx * dx + dy * dy + dz * dz;
-                        if (d2 < bestDistSq) {
+                        const maxR = we.worldRadius * 0.88;
+                        if (d2 <= maxR * maxR && d2 < bestDistSq) {
                             bestDistSq = d2;
                             bestIdx = wi;
                         }
                     }
 
-                    const m2p = meshToPivots[bestIdx];
-                    const b = buckets[bestIdx];
-                    const inds = [i0, i1, i2];
-                    for (let k = 0; k < 3; k++) {
-                        v0.fromBufferAttribute(pos, inds[k]).applyMatrix4(m2p);
-                        b.pos.push(v0.x, v0.y, v0.z);
-                        if (norm) {
-                            n0.fromBufferAttribute(norm, inds[k]).transformDirection(m2p);
-                            b.norm.push(n0.x, n0.y, n0.z);
+                    if (bestIdx >= 0) {
+                        const m2p = meshToPivots[bestIdx];
+                        const b = buckets[bestIdx];
+                        const inds = [i0, i1, i2];
+                        for (let k = 0; k < 3; k++) {
+                            v0.fromBufferAttribute(pos, inds[k]).applyMatrix4(m2p);
+                            b.pos.push(v0.x, v0.y, v0.z);
+                            if (norm) {
+                                n0.fromBufferAttribute(norm, inds[k]).transformDirection(m2p);
+                                b.norm.push(n0.x, n0.y, n0.z);
+                            }
+                            if (uv) {
+                                b.uv.push(uv.getX(inds[k]), uv.getY(inds[k]));
+                            }
                         }
-                        if (uv) {
-                            b.uv.push(uv.getX(inds[k]), uv.getY(inds[k]));
-                        }
+                    } else {
+                        stayIdx.push(i0, i1, i2);
                     }
                 }
 
-                // Pasang pecahan velg/cakram/gerigi ke masing-masing pivot roda dan sembunyikan mesh gabungan aslinya
                 let attachedAny = false;
                 for (let wi = 0; wi < wheelEntries.length; wi++) {
                     const b = buckets[wi];
@@ -766,11 +781,36 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                     attachedAny = true;
                 }
                 if (attachedAny) {
-                    mesh.visible = false;
-                    mesh.castShadow = false;
-                    mesh.receiveShadow = false;
+                    if (stayIdx.length > 0) {
+                        // Sisakan gir depan kecil di poros mesin (dan putar di tempat pada porosnya sendiri!)
+                        geom.setIndex(stayIdx);
+                        const engRes = repivotARObject(mesh, mesh.parent, Vec3, GroupCtor);
+                        if (engRes) pivots.push({ pivot: engRes.pivot, axis: 'x', dir: 2.2 });
+                    } else {
+                        mesh.visible = false;
+                        mesh.castShadow = false;
+                        mesh.receiveShadow = false;
+                    }
                 }
             });
+        }
+
+        // Animasi Rantai Emas (Part5_Mat): UV membentang sepanjang sumbu U (-25..+32) -> scroll halus tanpa henti!
+        const chainTextures = [];
+        chainMeshes.forEach((cm) => {
+            const mat = cm.material;
+            if (!mat) return;
+            [mat.map, mat.normalMap].forEach((tex) => {
+                if (tex && !chainTextures.includes(tex)) {
+                    tex.wrapS = 1000; // THREE.RepeatWrapping
+                    tex.wrapT = 1000;
+                    tex.needsUpdate = true;
+                    chainTextures.push(tex);
+                }
+            });
+        });
+        if (chainTextures.length > 0) {
+            pivots.push({ chainTextures, speedScale: 1.8 });
         }
 
         if (typeof onRenderHint === 'function') onRenderHint();

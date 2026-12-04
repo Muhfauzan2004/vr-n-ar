@@ -951,7 +951,11 @@
                     const wheelSpinStep = ((currentSpeedKmh / 3.6) / 0.34) * dt * 0.35;
                     for (let i = 0; i < spinningWheels.length; i++) {
                         const w = spinningWheels[i];
-                        if (w.axisVec && typeof w.pivot.rotateOnAxis === 'function') {
+                        if (w.chainTextures) {
+                            for (let t = 0; t < w.chainTextures.length; t++) {
+                                w.chainTextures[t].offset.x = (w.chainTextures[t].offset.x + wheelSpinStep * w.speedScale) % 1;
+                            }
+                        } else if (w.axisVec && typeof w.pivot.rotateOnAxis === 'function') {
                             w.pivot.rotateOnAxis(w.axisVec, wheelSpinStep * w.dir);
                         } else {
                             w.pivot.rotation[w.axis] += wheelSpinStep * w.dir;
