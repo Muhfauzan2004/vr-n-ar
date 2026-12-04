@@ -592,11 +592,12 @@ async function scanLoop() {
     if (!isScanning) return;
 
     const nowMs = performance.now();
-    const modalOpen = document.getElementById('qr-catalog-modal')?.classList.contains('show');
-    // Jeda pemindaian saat model 3D sedang tampil, transisi, atau modal QR digital terbuka agar 3D 60fps mulus
-    const scanIntervalMs = 140;
+    const modalOpen = document.getElementById('qr-catalog-modal')?.classList.contains('show') ||
+        document.getElementById('circuit-picker-modal')?.classList.contains('show');
+    // Tetap aktif scan QR meski model 3D sedang tampil (interval lebih santai 260ms) agar bisa langsung ganti model tanpa lag
+    const scanIntervalMs = currentActiveModel ? 260 : 140;
 
-    if (!currentActiveModel && !modalOpen && !isTransitioning && !isProcessingFrame &&
+    if (!modalOpen && !isTransitioning && !isProcessingFrame &&
         (nowMs - lastScanAttemptTime) >= scanIntervalMs &&
         video.readyState === video.HAVE_ENOUGH_DATA) {
         isProcessingFrame = true;
