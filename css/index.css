@@ -1267,6 +1267,10 @@ body.rumble {
     border-left-color: #ef4444;
 }
 
+.circuit-option-card.silverstone {
+    border-left-color: #38bdf8;
+}
+
 .circuit-option-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);

@@ -91,6 +91,7 @@ if (mainViewer) {
         hideLoader();
         console.warn('Model loading error:', err);
     });
+
 }
 
 // ========================================================
@@ -835,7 +836,8 @@ function closeCircuitPickerModal() {
 
 function enterCircuit(circuitKey) {
     const key = currentActiveModel || 'redbull';
-    const cKey = (circuitKey === 'cota') ? 'cota' : 'catalunya';
+    const validCircuits = ['catalunya', 'cota', 'silverstone'];
+    const cKey = validCircuits.includes(circuitKey) ? circuitKey : 'catalunya';
     closeCircuitPickerModal();
     window.location.href = `./sirkuit.html?model=${encodeURIComponent(key)}&circuit=${encodeURIComponent(cKey)}`;
 }

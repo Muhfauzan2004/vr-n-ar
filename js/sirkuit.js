@@ -1,5 +1,5 @@
 // Data kendaraan & logika roda 3D dimuat dari js/vehicles.js dan js/wheel_spin.js
-        // Data Sirkuit 3D (Barcelona-Catalunya & Circuit of the Americas / COTA)
+        // Data Sirkuit 3D (Barcelona-Catalunya, COTA, & Silverstone)
         const CIRCUITS = {
             'catalunya': {
                 name: 'Circuit de Barcelona-Catalunya',
@@ -14,6 +14,14 @@
                 subtitle: 'Circuit of the Americas • Austin US GP',
                 src: './assets/models/cota.glb',
                 scale: 100,
+                nextKey: 'silverstone',
+                nextLabel: 'Silverstone'
+            },
+            'silverstone': {
+                name: 'Silverstone Circuit',
+                subtitle: 'Silverstone • British F1 GP',
+                src: './assets/models/silverstone_layout.glb',
+                scale: 1,
                 nextKey: 'catalunya',
                 nextLabel: 'Catalunya'
             }
@@ -110,9 +118,11 @@
         // 1. JALUR SIRKUIT BALAP F1 CIRCUIT DE BARCELONA-CATALUNYA
         // ========================================================
         // 183 Koordinat waypoint presisi menyusuri aspal Circuit de Barcelona-Catalunya (~4.7 km loop)
-        const activeTrackPoints = (selectedCircuitKey === 'cota' && typeof COTA_TRACK_POINTS !== 'undefined')
-            ? COTA_TRACK_POINTS
-            : (typeof CATALUNYA_TRACK_POINTS !== 'undefined' ? CATALUNYA_TRACK_POINTS : []);
+        const activeTrackPoints = (selectedCircuitKey === 'silverstone' && typeof SILVERSTONE_TRACK_POINTS !== 'undefined')
+            ? SILVERSTONE_TRACK_POINTS
+            : (selectedCircuitKey === 'cota' && typeof COTA_TRACK_POINTS !== 'undefined')
+                ? COTA_TRACK_POINTS
+                : (typeof CATALUNYA_TRACK_POINTS !== 'undefined' ? CATALUNYA_TRACK_POINTS : []);
         const trackCurve = new THREE.CatmullRomCurve3(activeTrackPoints, true, 'centripetal');
 
         // ========================================================
@@ -133,6 +143,29 @@
             // - KUNING: Transisi pengereman bertahap & Apex tikungan
             // - MERAH: Titik pengereman keras (Heavy Braking Zone masuk tikungan)
             function getLineColor(t) {
+                if (selectedCircuitKey === 'silverstone') {
+                    // Zona Pengereman Keras Silverstone (18 Tikungan sesuai silverstonelayout.jpg):
+                    // T3-T4 Village/Loop: 0.115-0.155, T6-T7 Brooklands/Luffield: 0.305-0.338,
+                    // T15 Stowe (ujung Hangar Straight): 0.815-0.840, T16-T17 Vale/Club: 0.895-0.928
+                    if ((t >= 0.115 && t <= 0.155) ||
+                        (t >= 0.305 && t <= 0.338) ||
+                        (t >= 0.815 && t <= 0.840) ||
+                        (t >= 0.895 && t <= 0.928)) {
+                        return new THREE.Color(0xef4444); // Merah pengereman keras
+                    }
+                    // Zona Apex & Tikungan Cepat (Abbey-Farm, Loop-Aintree, Luffield-Woodcote, Copse, Maggotts-Becketts-Chapel, Stowe, Club)
+                    if ((t >= 0.055 && t < 0.115) ||
+                        (t > 0.155 && t <= 0.200) ||
+                        (t > 0.338 && t <= 0.415) ||
+                        (t >= 0.500 && t <= 0.540) ||
+                        (t >= 0.585 && t <= 0.695) ||
+                        (t > 0.840 && t <= 0.865) ||
+                        (t > 0.928 && t <= 0.975)) {
+                        return new THREE.Color(0xfacc15); // Kuning apex
+                    }
+                    return new THREE.Color(0x22c55e); // Hijau akselerasi (Hamilton, Wellington, National, Hangar Straight)
+                }
+
                 if (selectedCircuitKey === 'cota') {
                     // Zona Pengereman Keras COTA (20 Tikungan sesuai layoutcota.jpg):
                     // T1 Uphill Hairpin: 0.092-0.115, T11 Hairpin: 0.438-0.460, T12 Back Straight End: 0.648-0.670,
@@ -624,9 +657,23 @@
             const delta = clock.getDelta();
 
             if (carModel) {
-                // Kecepatan adaptif sirkuit (Catalunya 14 tikungan / COTA 20 tikungan)
+                // Kecepatan adaptif sirkuit (Catalunya 14 tikungan / COTA 20 tikungan / Silverstone 18 tikungan)
                 let speedFactor = 1.0;
-                if (selectedCircuitKey === 'cota') {
+                if (selectedCircuitKey === 'silverstone') {
+                    if ((trackProgress > 0.115 && trackProgress < 0.180) ||
+                        (trackProgress > 0.305 && trackProgress < 0.385) ||
+                        (trackProgress > 0.815 && trackProgress < 0.860) ||
+                        (trackProgress > 0.895 && trackProgress < 0.960)) {
+                        speedFactor = 0.60; // Pengereman tikungan tajam Silverstone (Village/Loop, Brooklands/Luffield, Stowe, Vale/Club)
+                    } else if ((trackProgress >= 0.0 && trackProgress < 0.055) ||
+                               (trackProgress > 0.200 && trackProgress < 0.305) ||
+                               (trackProgress > 0.415 && trackProgress < 0.500) ||
+                               (trackProgress > 0.695 && trackProgress < 0.815)) {
+                        speedFactor = 1.42; // Akselerasi penuh trek lurus cepat Silverstone (Wellington & Hangar Straight)
+                    } else {
+                        speedFactor = 1.08; // Tikungan super cepat (Abbey, Copse, Maggotts-Becketts)
+                    }
+                } else if (selectedCircuitKey === 'cota') {
                     if ((trackProgress > 0.092 && trackProgress < 0.135) ||
                         (trackProgress > 0.438 && trackProgress < 0.480) ||
                         (trackProgress > 0.648 && trackProgress < 0.690) ||
