@@ -403,61 +403,23 @@
         }
 
         // ========================================================
-        // SISTEM ANIMASI RODA BERPUTAR & WIND TUNNEL 3D DI SIRKUIT
+        // SISTEM ANIMASI RODA BERPUTAR 3D REALISTIS DI SIRKUIT
         // ========================================================
         let spinningWheels = [];
-        let circuitWindTunnel = null;
-        let circuitWindEnabled = false;
 
         function setupCircuitWheels(root, carKey) {
             spinningWheels = [];
-            if (circuitWindTunnel) {
-                try { circuitWindTunnel.dispose(); } catch (e) {}
-                circuitWindTunnel = null;
-            }
-            const ctors = {
-                Vec3: THREE.Vector3,
-                GroupCtor: THREE.Group,
-                MeshCtor: THREE.Mesh,
-                GeomCtor: THREE.BufferGeometry,
-                AttrCtor: THREE.Float32BufferAttribute
-            };
             try {
-                spinningWheels = setupVehicleWheels(root, carKey, ctors);
+                spinningWheels = setupVehicleWheels(root, carKey, {
+                    Vec3: THREE.Vector3,
+                    GroupCtor: THREE.Group,
+                    MeshCtor: THREE.Mesh,
+                    GeomCtor: THREE.BufferGeometry,
+                    AttrCtor: THREE.Float32BufferAttribute
+                });
                 console.log('🛞 Roda berputar aktif di sirkuit (' + spinningWheels.length + ' roda)');
             } catch (e) {
                 console.warn('Circuit wheel setup skipped:', e);
-            }
-            try {
-                if (typeof createWindTunnel === 'function') {
-                    circuitWindTunnel = createWindTunnel(root, carKey, ctors, {
-                        enabled: circuitWindEnabled,
-                        speedKmh: 180,
-                        drs: drsActive
-                    });
-                    console.log('💨 Simulasi Wind Tunnel 3D siap di sirkuit!');
-                }
-            } catch (e) {
-                console.warn('Circuit wind tunnel setup skipped:', e);
-            }
-        }
-
-        function toggleCircuitWind() {
-            circuitWindEnabled = !circuitWindEnabled;
-            const btn = document.getElementById('wind-tunnel-btn');
-            if (btn) {
-                if (circuitWindEnabled) {
-                    btn.style.background = 'linear-gradient(135deg, #06b6d4, #6366f1)';
-                    btn.style.borderColor = 'rgba(165, 243, 252, 0.9)';
-                    btn.innerText = '💨 Aero: ON';
-                } else {
-                    btn.style.background = 'rgba(6, 182, 212, 0.25)';
-                    btn.style.borderColor = 'rgba(34, 211, 238, 0.6)';
-                    btn.innerText = '💨 Aero';
-                }
-            }
-            if (circuitWindTunnel) {
-                circuitWindTunnel.setEnabled(circuitWindEnabled);
             }
         }
         // 2. Memuat Model 3D Mobil Formula 1
@@ -732,9 +694,6 @@
                 if (e.code === 'KeyM') {
                     toggleSound();
                 }
-                if (e.code === 'KeyV') {
-                    toggleCircuitWind();
-                }
             });
 
             window.addEventListener('keyup', (e) => {
@@ -1002,14 +961,6 @@
                             w.pivot.rotation[w.axis] += wheelSpinStep * w.dir;
                         }
                     }
-                }
-
-                // Update Simulasi Wind Tunnel 3D dinamis mengikuti kecepatan & DRS
-                if (circuitWindTunnel && circuitWindEnabled) {
-                    const effectiveWindKmh = Math.max(110, currentSpeedKmh);
-                    circuitWindTunnel.setSpeed(effectiveWindKmh);
-                    circuitWindTunnel.setDRS(drsActive && selectedCarKey !== 'ducati');
-                    circuitWindTunnel.update(dt);
                 }
 
                 // Update Telemetry Speedometer, Gear (N / 1-6 MotoGP / 1-8 F1), & RPM LEDs
