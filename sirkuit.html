@@ -113,8 +113,8 @@
                 <button class="hud-btn drs-btn" id="drs-toggle" onclick="toggleDRS()">
                     ⚡ DRS BOOST
                 </button>
-                <button class="hud-btn" id="circuit-switch-btn" onclick="switchCircuit()" style="background: rgba(56, 189, 248, 0.25); border: 1px solid rgba(56, 189, 248, 0.6);" title="Ganti Sirkuit (Catalunya / COTA)">
-                    🗺️ <span id="circuit-switch-label">COTA</span>
+                <button class="hud-btn" id="circuit-switch-btn" onclick="openCircuitSwitchModal()" style="background: rgba(56, 189, 248, 0.25); border: 1px solid rgba(56, 189, 248, 0.6);" title="Pilih Sirkuit Lain">
+                    🗺️ <span>Sirkuit</span>
                 </button>
                 <button class="hud-btn" id="racing-line-btn" onclick="toggleRacingLine()" style="background: rgba(34, 197, 94, 0.3); border: 1px solid rgba(34, 197, 94, 0.6);" title="Toggle 3D F1 Racing Line">
                     🏁 Line
@@ -125,6 +125,19 @@
                 <button class="hud-btn" id="sound-btn" onclick="toggleSound()">
                     🔊
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pilihan 2 Sirkuit Lainnya -->
+    <div id="circuit-switch-modal" onclick="if (event.target === this) closeCircuitSwitchModal()">
+        <div class="cswitch-box">
+            <div class="cswitch-header">
+                <span>🗺️ Pindah ke Sirkuit Lain</span>
+                <button type="button" class="cswitch-close" onclick="closeCircuitSwitchModal()" aria-label="Tutup">✕</button>
+            </div>
+            <div class="cswitch-body" id="circuit-switch-options">
+                <!-- Diisi otomatis oleh js/sirkuit.js dengan 2 sirkuit lainnya -->
             </div>
         </div>
     </div>

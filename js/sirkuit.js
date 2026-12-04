@@ -4,26 +4,29 @@
             'catalunya': {
                 name: 'Circuit de Barcelona-Catalunya',
                 subtitle: 'Barcelona-Catalunya • Spanish F1 GP',
+                flag: '🇪🇸',
+                meta: '14 Tikungan • 4,657 km',
+                accent: '#eab308',
                 src: './assets/models/circuit_de_catalunya.glb',
-                scale: 100,
-                nextKey: 'cota',
-                nextLabel: 'COTA'
+                scale: 100
             },
             'cota': {
                 name: 'Circuit of the Americas (COTA)',
                 subtitle: 'Circuit of the Americas • Austin US GP',
+                flag: '🇺🇸',
+                meta: '20 Tikungan • 5,513 km',
+                accent: '#ef4444',
                 src: './assets/models/cota.glb',
-                scale: 100,
-                nextKey: 'silverstone',
-                nextLabel: 'Silverstone'
+                scale: 100
             },
             'silverstone': {
                 name: 'Silverstone Circuit',
                 subtitle: 'Silverstone • British F1 GP',
+                flag: '🇬🇧',
+                meta: '18 Tikungan • 5,891 km',
+                accent: '#38bdf8',
                 src: './assets/models/silverstone_layout.glb',
-                scale: 1,
-                nextKey: 'catalunya',
-                nextLabel: 'Catalunya'
+                scale: 1
             }
         };
 
@@ -45,11 +48,34 @@
         document.getElementById('btn-back').href = `./index.html?model=${selectedCarKey}`;
         const loaderTitleEl = document.getElementById('loader-title');
         if (loaderTitleEl) loaderTitleEl.innerText = `MEMASUKI ${circuitData.name.toUpperCase()}...`;
-        const switchLabelEl = document.getElementById('circuit-switch-label');
-        if (switchLabelEl) switchLabelEl.innerText = circuitData.nextLabel;
 
-        function switchCircuit() {
-            window.location.href = `./sirkuit.html?model=${encodeURIComponent(selectedCarKey)}&circuit=${encodeURIComponent(circuitData.nextKey)}`;
+        function switchCircuitTo(targetKey) {
+            if (!CIRCUITS[targetKey] || targetKey === selectedCircuitKey) return;
+            window.location.href = `./sirkuit.html?model=${encodeURIComponent(selectedCarKey)}&circuit=${encodeURIComponent(targetKey)}`;
+        }
+
+        function openCircuitSwitchModal() {
+            const listEl = document.getElementById('circuit-switch-options');
+            const modal = document.getElementById('circuit-switch-modal');
+            if (!listEl || !modal) return;
+
+            const otherCircuits = Object.entries(CIRCUITS).filter(([k]) => k !== selectedCircuitKey);
+            listEl.innerHTML = otherCircuits.map(([k, c]) => `
+                <button type="button" class="cswitch-option" style="border-left-color: ${c.accent};" onclick="switchCircuitTo('${k}')">
+                    <span class="cswitch-flag">${c.flag}</span>
+                    <div class="cswitch-info">
+                        <div class="cswitch-name">${c.name}</div>
+                        <div class="cswitch-meta">${c.meta}</div>
+                    </div>
+                    <span class="cswitch-arrow">▶</span>
+                </button>
+            `).join('');
+            modal.classList.add('show');
+        }
+
+        function closeCircuitSwitchModal() {
+            const modal = document.getElementById('circuit-switch-modal');
+            if (modal) modal.classList.remove('show');
         }
 
         const hudF1Meta = document.getElementById('hud-car-f1-meta');
