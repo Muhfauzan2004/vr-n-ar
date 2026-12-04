@@ -1002,10 +1002,17 @@
                     camera.position.copy(actualCarPos).add(cameraOffset);
                     camera.lookAt(actualCarPos);
                 } else if (currentCamMode === 'cockpit') {
-                    // Kamera tepat di atas kokpit helm pembalap
-                    const cameraOffset = tangent.clone().multiplyScalar(0.4).add(new THREE.Vector3(0, 1.25, 0));
-                    camera.position.copy(actualCarPos).add(cameraOffset);
-                    camera.lookAt(actualCarPos.clone().add(tangent.clone().multiplyScalar(20)));
+                    if (selectedCarKey === 'ducati') {
+                        // Onboard Helmet Cam MotoGP: lebih tinggi di atas windscreen Ducati agar lintasan terlihat jelas
+                        const cameraOffset = tangent.clone().multiplyScalar(0.85).add(new THREE.Vector3(0, 3.35, 0));
+                        camera.position.copy(actualCarPos).add(cameraOffset);
+                        camera.lookAt(actualCarPos.clone().add(tangent.clone().multiplyScalar(28)).add(new THREE.Vector3(0, 2.55, 0)));
+                    } else {
+                        // Kamera tepat di atas kokpit helm pembalap F1
+                        const cameraOffset = tangent.clone().multiplyScalar(0.4).add(new THREE.Vector3(0, 1.25, 0));
+                        camera.position.copy(actualCarPos).add(cameraOffset);
+                        camera.lookAt(actualCarPos.clone().add(tangent.clone().multiplyScalar(20)));
+                    }
                 } else if (currentCamMode === 'orbit') {
                     controls.target.copy(actualCarPos);
                     controls.update();
