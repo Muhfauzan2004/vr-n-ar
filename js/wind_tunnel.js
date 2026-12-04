@@ -225,7 +225,7 @@
         }
 
         // 3. Alokasi 1 BufferGeometry tunggal untuk semua pita angin (super ringan di GPU)
-        const SEGMENTS = 22; // titik sepanjang tiap pita
+        const SEGMENTS = 36; // titik sepanjang tiap pita agar lengkungan & spiral vortex sangat halus
         const VERTS_PER_RIBBON = (SEGMENTS + 1) * 2;
         const TRIS_PER_RIBBON = SEGMENTS * 2;
         const totalVerts = ribbons.length * VERTS_PER_RIBBON;
@@ -272,14 +272,16 @@
         geom.setIndex(Array.from(indices));
 
         // 4. Material yang kompatibel & tajam di Three.js Sirkuit DAN <model-viewer> AR
+        const isThreeGlobal = (typeof global.THREE !== 'undefined' && global.THREE.MeshBasicMaterial);
         let mat = null;
-        if (typeof global.THREE !== 'undefined' && global.THREE.MeshBasicMaterial) {
+        if (isThreeGlobal) {
             mat = new global.THREE.MeshBasicMaterial({
                 vertexColors: true,
                 transparent: true,
-                opacity: 0.88,
+                opacity: 0.90,
                 side: global.THREE.DoubleSide,
-                depthWrite: false
+                depthWrite: false,
+                toneMapped: false
             });
         } else {
             const rawSample = Array.isArray(ctors.sampleMat) ? ctors.sampleMat[0] : ctors.sampleMat;
@@ -288,14 +290,14 @@
                     mat = new rawSample.constructor({
                         vertexColors: true,
                         color: 0xffffff,
-                        emissive: 0x0b2a3d,
-                        emissiveIntensity: 0.65,
-                        roughness: 0.45,
+                        emissive: 0x000000,
+                        roughness: 1.0,
                         metalness: 0.0,
                         transparent: true,
-                        opacity: 0.88,
+                        opacity: 0.92,
                         side: 2, // DoubleSide
-                        depthWrite: false
+                        depthWrite: false,
+                        toneMapped: false
                     });
                 } catch (e) {
                     mat = rawSample.clone();
@@ -308,13 +310,13 @@
                     mat.alphaMap = null;
                     mat.vertexColors = true;
                     if (mat.color && typeof mat.color.setRGB === 'function') mat.color.setRGB(1, 1, 1);
-                    if (mat.emissive && typeof mat.emissive.setRGB === 'function') mat.emissive.setRGB(0.05, 0.18, 0.26);
-                    if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0.65;
-                    if ('roughness' in mat) mat.roughness = 0.45;
+                    if (mat.emissive && typeof mat.emissive.setRGB === 'function') mat.emissive.setRGB(0, 0, 0);
+                    if ('roughness' in mat) mat.roughness = 1.0;
                     if ('metalness' in mat) mat.metalness = 0.0;
                     if ('alphaTest' in mat) mat.alphaTest = 0;
+                    if ('toneMapped' in mat) mat.toneMapped = false;
                     mat.transparent = true;
-                    mat.opacity = 0.88;
+                    mat.opacity = 0.92;
                     mat.side = 2; // DoubleSide
                     mat.depthWrite = false;
                     mat.blending = 1; // NormalBlending
@@ -349,42 +351,55 @@
         windGroup.visible = state.enabled;
         root.add(windGroup);
 
-        // Helper warna CFD (0.0 = biru/cyan lancar, 0.5 = hijau/kuning tekanan, 1.0 = merah/oranye downforce tinggi, vortex = ungu/cyan)
-        function writeAeroColor(outArr, offset, pressure, isWake, fade, drsOn) {
+        // Helper warna CFD (0.0 = biru/cyan lancar, 0.4 = hijau, 0.68 = kuning, 1.0 = merah/oranye downforce tinggi, wake = ungu/magenta)
+        // Di <model-viewer> (Three.js r152+), atribut vertex color dibaca sebagai Linear-sRGB sehingga perlu konversi gamma agar saturasi tetap tajam!
+        function writeAeroColor(outArr, offset, pressure, isWake, drsOn) {
             let r, g, b;
             if (isWake) {
-                // Pusaran belakang: gradasi cyan -> ungu/magenta
-                const t = Math.min(1, pressure);
-                r = (0.28 + 0.62 * t) * fade;
-                g = (0.78 - 0.45 * t) * fade;
-                b = (1.00 - 0.08 * t) * fade;
+                // Pusaran belakang: gradasi ungu neon -> magenta terang
+                const t = Math.max(0, Math.min(1, pressure));
+                r = 0.56 + 0.42 * t;
+                g = 0.12 + 0.08 * (1 - t);
+                b = 1.00 - 0.12 * t;
             } else {
                 const p = Math.max(0, Math.min(1, pressure));
-                if (p < 0.45) {
-                    const k = p / 0.45;
-                    // Cyan (#00e5ff) -> Hijau/Emerald (#22e58b)
-                    r = (0.02 + 0.16 * k) * fade;
-                    g = (0.82 + 0.14 * k) * fade;
-                    b = (1.00 - 0.35 * k) * fade;
-                } else if (p < 0.78) {
-                    const k = (p - 0.45) / 0.33;
-                    // Emerald -> Kuning Cerah (#facc15)
-                    r = (0.18 + 0.80 * k) * fade;
-                    g = (0.96 - 0.10 * k) * fade;
-                    b = (0.65 - 0.55 * k) * fade;
+                if (p < 0.30) {
+                    const k = p / 0.30;
+                    // Biru Cyan Terang (#00d4ff) -> Tosca/Hijau (#00e676)
+                    r = 0.0;
+                    g = 0.82 + 0.13 * k;
+                    b = 1.00 - 0.55 * k;
+                } else if (p < 0.60) {
+                    const k = (p - 0.30) / 0.30;
+                    // Hijau Cerah (#00e676) -> Kuning Emas (#ffea00)
+                    r = k;
+                    g = 0.95 - 0.05 * k;
+                    b = 0.45 * (1 - k);
+                } else if (p < 0.82) {
+                    const k = (p - 0.60) / 0.22;
+                    // Kuning Emas (#ffea00) -> Oranye Panas (#ff6d00)
+                    r = 1.0;
+                    g = 0.90 - 0.48 * k;
+                    b = 0.0;
                 } else {
-                    const k = (p - 0.78) / 0.22;
-                    // Kuning -> Oranye/Merah Tekanan Tinggi (#ff3d2e)
-                    r = 1.0 * fade;
-                    g = (0.86 - 0.62 * k) * fade;
-                    b = (0.10 + 0.08 * k) * fade;
+                    const k = (p - 0.82) / 0.18;
+                    // Oranye Panas -> Merah Racing Downforce (#ff1744)
+                    r = 1.0;
+                    g = 0.42 * (1 - k);
+                    b = 0.18 * k;
                 }
-                if (drsOn) {
-                    // Sedikit lebih terang & cepat saat DRS terbuka
-                    r = Math.min(1, r * 1.08);
-                    g = Math.min(1, g * 1.12);
-                    b = Math.min(1, b * 1.15);
+                if (drsOn && p > 0.5) {
+                    // Saat DRS terbuka, drag berkurang -> warna bergeser lebih dingin/hijau-cyan
+                    r *= 0.65;
+                    g = Math.min(1, g + 0.22);
+                    b = Math.min(1, b + 0.35);
                 }
+            }
+            if (!isThreeGlobal) {
+                // Konversi sRGB -> Linear agar di <model-viewer> (r160+) warna merah/kuning/ungu tidak pucat!
+                r = r * r;
+                g = g * g;
+                b = b * b;
             }
             outArr[offset] = r;
             outArr[offset + 1] = g;
@@ -396,13 +411,13 @@
             const z = zStart - u * zSpan;
             let x = rb.baseX;
             let y = rb.baseY;
-            let pressure = 0.08;
+            let pressure = 0.05;
             let isWake = false;
 
             // Zona posisi relatif terhadap bodi mobil (0 = moncong maxZ, 1 = ekor minZ)
             const bodyT = (maxZ - z) / sizeZ;
 
-            if (bodyT >= -0.08 && bodyT <= 1.06) {
+            if (bodyT >= -0.06 && bodyT <= 1.06) {
                 // Di sekitar / di atas bodi kendaraan -> baca kontur height-field asli!
                 const surf = sampleSurfaceY(x, z);
                 const clearance = sizeY * (rb.type === 'vortex' ? 0.06 : 0.075);
@@ -413,24 +428,39 @@
                     // Defleksi menyamping (outwash) saat melewati sidepod / fairing
                     const sidePush = (rb.xNorm >= 0 ? 1 : -1) * Math.min(sizeX * 0.14, lift * 0.42);
                     x += sidePush;
-                    pressure = Math.min(1.0, 0.28 + (lift / (sizeY * 0.48)) * 0.72);
+                    pressure = Math.min(1.0, 0.45 + (lift / (sizeY * 0.38)) * 0.55);
                 } else if (surf.hit) {
                     // Sedikit terangkat oleh efek tekanan di atas bodi
-                    const prox = Math.max(0, 1 - (y - surf.y) / (sizeY * 0.55));
+                    const prox = Math.max(0, 1 - (y - surf.y) / (sizeY * 0.65));
                     y += prox * sizeY * 0.09;
-                    pressure = Math.min(0.85, 0.12 + prox * 0.48);
+                    pressure = Math.min(0.90, 0.25 + prox * 0.62);
                 }
 
-                // Efek sayap belakang (Rear Wing Upwash) di zona bodyT 0.78..1.05
-                if (!isMoto && bodyT > 0.78 && Math.abs(rb.xNorm) < 0.44) {
-                    const rwK = Math.min(1, (bodyT - 0.78) / 0.24);
+                // Zona Front Wing & Nose (bodyT 0.0 .. 0.24) -> kompresi udara depan (Kuning -> Oranye)
+                if (bodyT >= 0.0 && bodyT <= 0.24) {
+                    const fwPeak = Math.sin((bodyT / 0.24) * Math.PI);
+                    pressure = Math.max(pressure, 0.42 + fwPeak * 0.42);
+                }
+
+                // Zona Halo / Kokpit / Sidepod (bodyT 0.34 .. 0.72) -> percepatan aliran (Hijau -> Kuning/Oranye)
+                if (bodyT >= 0.34 && bodyT <= 0.72) {
+                    const midPeak = Math.sin(((bodyT - 0.34) / 0.38) * Math.PI);
+                    pressure = Math.max(pressure, 0.38 + midPeak * 0.48);
+                }
+
+                // Efek sayap belakang (Rear Wing Upwash) di zona bodyT 0.76..1.05 -> Puncak Downforce (Merah/Oranye!)
+                if (!isMoto && bodyT > 0.76 && Math.abs(rb.xNorm) < 0.46) {
+                    const rwK = Math.min(1, (bodyT - 0.76) / 0.24);
                     // Saat DRS terbuka, upwash & tekanan di rear wing berkurang drastis (drag lebih rendah)
                     const upwashScale = drsOn ? 0.05 : 0.16;
                     y += rwK * sizeY * upwashScale;
-                    pressure = Math.max(pressure, drsOn ? 0.35 : 0.88 * rwK);
+                    pressure = Math.max(pressure, drsOn ? 0.32 : (0.72 + 0.28 * rwK));
+                } else if (isMoto && bodyT > 0.74) {
+                    const tailK = Math.min(1, (bodyT - 0.74) / 0.26);
+                    pressure = Math.max(pressure, 0.55 + 0.38 * tailK);
                 }
             } else if (bodyT > 1.06) {
-                // Zona Wake & Vortex di belakang kendaraan!
+                // Zona Wake & Vortex di belakang kendaraan -> Ungu / Magenta!
                 isWake = true;
                 const wakeT = bodyT - 1.06; // 0 .. ~0.58
                 const surfRear = sampleSurfaceY(rb.baseX, minZ + sizeZ * 0.05);
@@ -447,14 +477,14 @@
                     const theta = rb.angleOffset + rb.vortexSign * (wakeT * 18.0 - timeSec * 9.5);
                     x += Math.cos(theta) * spiralRad;
                     y += Math.sin(theta) * spiralRad;
-                    pressure = drsOn ? 0.35 : 0.88;
+                    pressure = drsOn ? 0.30 : 0.95;
                 } else {
                     // Turbulensi halus pada streamline biasa di belakang mobil
                     const swirlRad = sizeY * (drsOn ? 0.03 : 0.065) * rb.vortexStrength * Math.min(1.2, wakeT * 2.4);
                     const theta = rb.vortexSign * (wakeT * 12.5 - timeSec * 7.0) + rb.phase * 6.28;
                     x += Math.cos(theta) * swirlRad;
                     y += Math.sin(theta) * swirlRad;
-                    pressure = drsOn ? 0.25 : 0.55;
+                    pressure = drsOn ? 0.25 : 0.70;
                 }
             }
 
@@ -518,10 +548,9 @@
                     positions[vPtr++] = pt.y + wy;
                     positions[vPtr++] = pt.z;
 
-                    const glowFade = Math.min(1, 0.62 + alpha * 0.38);
-                    writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, glowFade, state.drs && !isMoto);
+                    writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, state.drs && !isMoto);
                     cPtr += 3;
-                    writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, glowFade, state.drs && !isMoto);
+                    writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, state.drs && !isMoto);
                     cPtr += 3;
                 }
             }
