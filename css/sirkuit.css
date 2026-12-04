@@ -687,3 +687,204 @@ body, html {
     font-size: 0.75rem;
     flex-shrink: 0;
 }
+
+/* ========================================================
+   START COUNTDOWN OVERLAY (3 - 2 - 1 - GO!)
+======================================================== */
+#race-countdown-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    pointer-events: none;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    background: radial-gradient(circle, rgba(2, 6, 23, 0.45) 0%, rgba(2, 6, 23, 0.1) 70%);
+    transition: opacity 0.35s ease;
+}
+
+#race-countdown-overlay.show {
+    display: flex;
+}
+
+#race-countdown-overlay.fade-out {
+    opacity: 0;
+}
+
+.countdown-lights {
+    display: flex;
+    gap: 14px;
+    padding: 10px 18px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.start-light {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 2px solid #334155;
+    transition: all 0.18s ease;
+}
+
+.start-light.red {
+    background: #ef4444;
+    border-color: #fca5a5;
+    box-shadow: 0 0 18px #ef4444, 0 0 34px rgba(239, 68, 68, 0.75);
+}
+
+.start-light.green {
+    background: #22c55e;
+    border-color: #86efac;
+    box-shadow: 0 0 20px #22c55e, 0 0 38px rgba(34, 197, 94, 0.85);
+}
+
+.countdown-number {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(4.2rem, 15vw, 6.8rem);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1;
+    text-shadow: 0 8px 30px rgba(0, 0, 0, 0.85), 0 0 28px rgba(239, 68, 68, 0.65);
+    animation: countdownPop 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.countdown-number.go {
+    color: #4ade80;
+    text-shadow: 0 8px 30px rgba(0, 0, 0, 0.85), 0 0 36px rgba(34, 197, 94, 0.9);
+}
+
+@keyframes countdownPop {
+    0% { transform: scale(1.45); opacity: 0.2; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.countdown-sub {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 7px 16px;
+    border-radius: 999px;
+    text-align: center;
+}
+
+/* ========================================================
+   LAP HISTORY PANEL & LAP COMPLETED BANNER
+======================================================== */
+.lap-history-wrap {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.lap-history-toggle {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #e2e8f0;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.lap-history-box {
+    display: none;
+    min-width: 195px;
+    max-width: 240px;
+    max-height: 150px;
+    overflow-y: auto;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
+    padding: 8px 10px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+
+.lap-history-box.open {
+    display: block;
+}
+
+.lap-history-empty {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    text-align: center;
+    padding: 4px 2px;
+}
+
+.lap-record-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.72rem;
+    color: #f8fafc;
+}
+
+.lap-record-row:last-child {
+    border-bottom: none;
+}
+
+.lap-record-row.best {
+    color: #d8b4fe;
+}
+
+.lap-best-tag {
+    font-size: 0.56rem;
+    font-weight: 800;
+    background: rgba(168, 85, 247, 0.25);
+    border: 1px solid rgba(192, 132, 252, 0.6);
+    color: #e9d5ff;
+    padding: 1px 5px;
+    border-radius: 6px;
+}
+
+#lap-finish-banner {
+    position: fixed;
+    top: 84px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    z-index: 160;
+    pointer-events: none;
+    opacity: 0;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid #22c55e;
+    color: #f8fafc;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 800;
+    padding: 10px 20px;
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+    transition: opacity 0.28s ease, transform 0.28s ease;
+    white-space: nowrap;
+}
+
+#lap-finish-banner.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+#lap-finish-banner.best-lap {
+    border-color: #c084fc;
+    color: #f3e8ff;
+    box-shadow: 0 10px 30px rgba(168, 85, 247, 0.45);
+}

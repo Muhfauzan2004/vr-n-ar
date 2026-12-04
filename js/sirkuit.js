@@ -326,6 +326,7 @@
                 if (soundEnabled) {
                     playCarEngineAudio();
                 }
+                startRaceCountdown();
             }
         }
 
@@ -460,14 +461,166 @@
         });
 
         // ========================================================
-        // 3. TELEMETRY, INTERACTIVE DRIVING CONTROLS & PHYSICS
+        // 3. TELEMETRY, MANUAL DRIVING CONTROLS, COUNTDOWN & LAP HISTORY
         // ========================================================
+        const trackTotalLength = Math.max(1000, trackCurve.getLength());
         let trackProgress = 0.0;
-        let baseSpeed = 0.00024;
         let currentSpeedKmh = 0;
         let drsActive = false;
         let currentLap = 1;
-        let lapStartTime = performance.now();
+        let lapStartTime = 0;
+        let raceState = 'loading'; // 'loading' | 'countdown' | 'racing'
+        const lapRecords = [];
+        let bestLapMs = Infinity;
+        let lapBannerTimer = null;
+
+        function formatLapTime(ms) {
+            const safeMs = Math.max(0, ms);
+            const mins = Math.floor(safeMs / 60000);
+            const secs = Math.floor((safeMs % 60000) / 1000);
+            const cs = Math.floor((safeMs % 1000) / 10);
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+        }
+
+        function playCountdownBeep(freq, durationSec = 0.16) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + durationSec);
+            } catch (e) {}
+        }
+
+        function startRaceCountdown() {
+            raceState = 'countdown';
+            trackProgress = 0.0;
+            currentSpeedKmh = 0;
+            lateralOffset = 0.0;
+            currentLateralOffset = 0.0;
+            steeringVisualAngle = 0.0;
+            motoLeanAngle = 0.0;
+            currentLap = 1;
+            document.getElementById('lap-counter').innerText = '1';
+            document.getElementById('lap-time').innerText = '00:00.00';
+
+            const overlay = document.getElementById('race-countdown-overlay');
+            const numEl = document.getElementById('countdown-number');
+            const subEl = document.getElementById('countdown-sub');
+            const l1 = document.getElementById('start-light-1');
+            const l2 = document.getElementById('start-light-2');
+            const l3 = document.getElementById('start-light-3');
+            if (!overlay || !numEl) {
+                raceState = 'racing';
+                lapStartTime = performance.now();
+                return;
+            }
+
+            const setLights = (count, cls) => {
+                [l1, l2, l3].forEach((el, idx) => {
+                    if (!el) return;
+                    el.classList.remove('red', 'green');
+                    if (idx < count) el.classList.add(cls);
+                });
+            };
+
+            const triggerPop = (text, isGo) => {
+                numEl.classList.remove('go');
+                numEl.style.animation = 'none';
+                void numEl.offsetWidth;
+                numEl.style.animation = '';
+                numEl.innerText = text;
+                if (isGo) numEl.classList.add('go');
+            };
+
+            overlay.classList.remove('fade-out');
+            overlay.classList.add('show');
+
+            setTimeout(() => {
+                setLights(1, 'red');
+                triggerPop('3', false);
+                if (subEl) subEl.innerText = 'BERSIAP DI GARIS START...';
+                playCountdownBeep(440, 0.16);
+            }, 150);
+
+            setTimeout(() => {
+                setLights(2, 'red');
+                triggerPop('2', false);
+                if (subEl) subEl.innerText = 'SIAPKAN PEDAL GAS...';
+                playCountdownBeep(440, 0.16);
+            }, 1150);
+
+            setTimeout(() => {
+                setLights(3, 'red');
+                triggerPop('1', false);
+                if (subEl) subEl.innerText = 'SEDIKIT LAGI...';
+                playCountdownBeep(440, 0.16);
+            }, 2150);
+
+            setTimeout(() => {
+                setLights(3, 'green');
+                triggerPop('GO!', true);
+                if (subEl) subEl.innerText = 'TEKAN GAS (⚡ / W) UNTUK MELAJU!';
+                playCountdownBeep(880, 0.32);
+                raceState = 'racing';
+                lapStartTime = performance.now();
+            }, 3150);
+
+            setTimeout(() => {
+                overlay.classList.add('fade-out');
+                setTimeout(() => overlay.classList.remove('show', 'fade-out'), 380);
+            }, 4050);
+        }
+
+        function toggleLapHistory() {
+            const box = document.getElementById('lap-history-box');
+            if (box) box.classList.toggle('open');
+        }
+
+        function renderLapHistory() {
+            const listEl = document.getElementById('lap-history-list');
+            const countEl = document.getElementById('lap-history-count');
+            if (countEl) countEl.innerText = String(lapRecords.length);
+            if (!listEl) return;
+
+            if (lapRecords.length === 0) {
+                listEl.className = 'lap-history-empty';
+                listEl.innerText = 'Belum ada lap selesai';
+                return;
+            }
+            listEl.className = '';
+            listEl.innerHTML = lapRecords.slice().reverse().map((rec) => {
+                const isBest = rec.timeMs === bestLapMs;
+                return `
+                    <div class="lap-record-row ${isBest ? 'best' : ''}">
+                        <span>LAP ${rec.lap}</span>
+                        <span>${formatLapTime(rec.timeMs)} ${isBest ? '<span class="lap-best-tag">BEST</span>' : ''}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showLapBanner(lapNum, timeMs, isBest) {
+            const banner = document.getElementById('lap-finish-banner');
+            if (!banner) return;
+            if (lapBannerTimer) clearTimeout(lapBannerTimer);
+            banner.classList.toggle('best-lap', isBest);
+            banner.innerText = isBest
+                ? `🟣 LAP ${lapNum} FASTEST! • ${formatLapTime(timeMs)}`
+                : `🏁 LAP ${lapNum} SELESAI • ${formatLapTime(timeMs)}`;
+            banner.classList.add('show');
+            lapBannerTimer = setTimeout(() => banner.classList.remove('show'), 2800);
+        }
 
         // Status Kontrol Kemudi & Kecepatan Pengguna
         let isSteerLeft = false;
@@ -478,8 +631,6 @@
         let lateralOffset = 0.0;          // Offset jalur (-5.2m kiri s/d +5.2m kanan)
         let currentLateralOffset = 0.0;   // Lerp offset aktual
         let steeringVisualAngle = 0.0;    // Rotasi visual bodi mobil saat belok
-        let userSpeedMultiplier = 1.0;    // Multiplier akselerasi gas/rem
-        let targetUserSpeed = 1.0;
 
         function setupDrivingControls() {
             function bindControl(btnId, setFlag) {
@@ -683,96 +834,76 @@
             const delta = clock.getDelta();
 
             if (carModel) {
-                // Kecepatan adaptif sirkuit (Catalunya 14 tikungan / COTA 20 tikungan / Silverstone 18 tikungan)
-                let speedFactor = 1.0;
-                if (selectedCircuitKey === 'silverstone') {
-                    if ((trackProgress > 0.115 && trackProgress < 0.180) ||
-                        (trackProgress > 0.305 && trackProgress < 0.385) ||
-                        (trackProgress > 0.815 && trackProgress < 0.860) ||
-                        (trackProgress > 0.895 && trackProgress < 0.960)) {
-                        speedFactor = 0.60; // Pengereman tikungan tajam Silverstone (Village/Loop, Brooklands/Luffield, Stowe, Vale/Club)
-                    } else if ((trackProgress >= 0.0 && trackProgress < 0.055) ||
-                               (trackProgress > 0.200 && trackProgress < 0.305) ||
-                               (trackProgress > 0.415 && trackProgress < 0.500) ||
-                               (trackProgress > 0.695 && trackProgress < 0.815)) {
-                        speedFactor = 1.42; // Akselerasi penuh trek lurus cepat Silverstone (Wellington & Hangar Straight)
+                const dt = Math.min(delta, 0.05);
+                const prevProgress = trackProgress;
+
+                // 1. Fisika Gas & Rem 100% Manual (Diam di garis start hingga hitungan 3-2-1 GO!)
+                if (raceState === 'racing') {
+                    const maxSpeedKmh = (selectedCarKey === 'ducati') ? 350 : (drsActive ? 360 : 335);
+
+                    if (isBrake) {
+                        // Pengereman kuat (karbon F1 / Brembo MotoGP)
+                        currentSpeedKmh = Math.max(0, currentSpeedKmh - 175 * dt);
+                    } else if (isGas) {
+                        // Akselerasi responsif 0-100 km/jam ~2,6 detik lalu melandai menuju top speed
+                        const accelRate = (128 * (1 - currentSpeedKmh / (maxSpeedKmh * 1.12)) + 20) * (drsActive ? 1.16 : 1.0);
+                        currentSpeedKmh = Math.min(maxSpeedKmh, currentSpeedKmh + accelRate * dt);
                     } else {
-                        speedFactor = 1.08; // Tikungan super cepat (Abbey, Copse, Maggotts-Becketts)
+                        // Lepas pedal gas -> melambat alami karena hambatan udara & engine brake hingga 0 km/h
+                        const coastDecel = 26 + currentSpeedKmh * 0.14;
+                        currentSpeedKmh = Math.max(0, currentSpeedKmh - coastDecel * dt);
                     }
-                } else if (selectedCircuitKey === 'cota') {
-                    if ((trackProgress > 0.092 && trackProgress < 0.135) ||
-                        (trackProgress > 0.438 && trackProgress < 0.480) ||
-                        (trackProgress > 0.648 && trackProgress < 0.690) ||
-                        (trackProgress > 0.760 && trackProgress < 0.805) ||
-                        (trackProgress > 0.885 && trackProgress < 0.970)) {
-                        speedFactor = 0.58; // Pengereman tikungan tajam COTA
-                    } else if ((trackProgress >= 0.0 && trackProgress < 0.092) ||
-                               (trackProgress > 0.485 && trackProgress < 0.648)) {
-                        speedFactor = 1.40; // Akselerasi penuh Main Straight & Back Straight COTA
-                    } else {
-                        speedFactor = 1.02;
-                    }
+
+                    // Gerakkan posisi sepanjang lintasan sesuai kecepatan aktual (m/s)
+                    const metersPerSec = currentSpeedKmh / 3.6;
+                    trackProgress = (trackProgress + (metersPerSec * dt) / trackTotalLength) % 1.0;
                 } else {
-                    // Tikungan tajam & zona pengereman (T1-2: 0.124-0.176, T4: 0.308-0.354, T5: 0.394-0.435, T10-11: 0.688-0.745, T12: 0.766-0.808)
-                    if ((trackProgress > 0.124 && trackProgress < 0.176) || 
-                        (trackProgress > 0.308 && trackProgress < 0.354) || 
-                        (trackProgress > 0.394 && trackProgress < 0.435) || 
-                        (trackProgress > 0.688 && trackProgress < 0.745) || 
-                        (trackProgress > 0.766 && trackProgress < 0.808)) {
-                        speedFactor = 0.60; // Pengereman di tikungan tajam
-                    } else if ((trackProgress >= 0.0 && trackProgress < 0.124) || 
-                               (trackProgress > 0.590 && trackProgress < 0.688) || 
-                               (trackProgress > 0.912 && trackProgress <= 1.0)) {
-                        speedFactor = 1.38; // Akselerasi penuh di trek lurus (Main Straight & Back Straight)
-                    } else {
-                        speedFactor = 1.05;
-                    }
+                    currentSpeedKmh = 0;
                 }
 
-                // 1. Logika Kecepatan Berdasarkan Pedal Gas & Rem Pengguna
-                if (isGas) {
-                    targetUserSpeed = 1.65; // Akselerasi penuh saat tombol GAS ditekan (~320-350 km/h)
-                } else if (isBrake) {
-                    targetUserSpeed = 0.18; // Pengereman tajam saat tombol REM ditekan (~30-45 km/h)
-                } else {
-                    targetUserSpeed = 1.0;  // Kecepatan jelajah normal saat pedal dilepas (~200 km/h)
-                }
-                userSpeedMultiplier += (targetUserSpeed - userSpeedMultiplier) * 0.08;
-
-                let totalSpeedFactor = speedFactor * userSpeedMultiplier;
-                if (drsActive) totalSpeedFactor *= 1.45; // Boost DRS
-
-                trackProgress = (trackProgress + baseSpeed * totalSpeedFactor * (delta * 60)) % 1.0;
-
-                // 2. Logika Kemudi Belok Kanan & Kiri (Steering)
-                const steerRate = 8.5 * delta; // Kecepatan perpindahan jalur melintang (meter/detik)
-                if (isSteerLeft) {
-                    lateralOffset = Math.max(-5.2, lateralOffset - steerRate);
-                } else if (isSteerRight) {
-                    lateralOffset = Math.min(5.2, lateralOffset + steerRate);
-                } else {
-                    // Auto-centering lembut kembali ke tengah racing line saat tombol dilepas
-                    lateralOffset += (0 - lateralOffset) * 0.04;
+                // 2. Logika Kemudi Belok Kanan & Kiri (aktif hanya saat kendaraan melaju)
+                const moveRatio = Math.min(1, currentSpeedKmh / 75);
+                const steerRate = 9.0 * dt * moveRatio;
+                if (raceState === 'racing' && currentSpeedKmh > 3) {
+                    if (isSteerLeft) {
+                        lateralOffset = Math.max(-5.2, lateralOffset - steerRate);
+                    } else if (isSteerRight) {
+                        lateralOffset = Math.min(5.2, lateralOffset + steerRate);
+                    } else {
+                        lateralOffset += (0 - lateralOffset) * (0.03 * moveRatio);
+                    }
                 }
 
                 currentLateralOffset += (lateralOffset - currentLateralOffset) * 0.22;
 
-                const targetSteerAngle = isSteerRight ? 0.38 : (isSteerLeft ? -0.38 : 0.0);
+                const targetSteerAngle = (raceState === 'racing' && currentSpeedKmh > 3)
+                    ? (isSteerRight ? 0.38 : (isSteerLeft ? -0.38 : 0.0))
+                    : 0.0;
                 steeringVisualAngle += (targetSteerAngle - steeringVisualAngle) * 0.16;
 
-                // Cek putaran Lap
-                if (trackProgress < 0.002 && performance.now() - lapStartTime > 5000) {
-                    currentLap++;
-                    document.getElementById('lap-counter').innerText = currentLap;
-                    lapStartTime = performance.now();
+                // Cek selesai 1 Lap penuh (melewati garis start dari ujung akhir trek >0.85 ke awal <0.15)
+                if (raceState === 'racing' && prevProgress > 0.85 && trackProgress < 0.15) {
+                    const completedMs = performance.now() - lapStartTime;
+                    if (completedMs > 8000) {
+                        const isBest = completedMs < bestLapMs;
+                        if (isBest) bestLapMs = completedMs;
+                        lapRecords.push({ lap: currentLap, timeMs: completedMs });
+                        renderLapHistory();
+                        showLapBanner(currentLap, completedMs, isBest);
+
+                        currentLap++;
+                        document.getElementById('lap-counter').innerText = currentLap;
+                        lapStartTime = performance.now();
+                    }
                 }
 
-                // Hitung Lap Time
-                const elapsedLapMs = performance.now() - lapStartTime;
-                const lapSec = Math.floor(elapsedLapMs / 1000);
-                const lapMs = Math.floor((elapsedLapMs % 1000) / 10);
-                document.getElementById('lap-time').innerText = 
-                    `${String(lapSec).padStart(2, '0')}:${String(lapMs).padStart(2, '0')}`;
+                // Hitung & tampilkan Lap Time berjalan (format MM:SS.cc)
+                if (raceState === 'racing') {
+                    const elapsedLapMs = performance.now() - lapStartTime;
+                    document.getElementById('lap-time').innerText = formatLapTime(elapsedLapMs);
+                } else {
+                    document.getElementById('lap-time').innerText = '00:00.00';
+                }
 
                 // 3. Posisi & Rotasi Mobil di Sepanjang Jalur Sirkuit dengan Offset Kemudi
                 const currentPos = trackCurve.getPointAt(trackProgress);
@@ -794,13 +925,14 @@
                 carModel.lookAt(actualLookAheadPos.x, actualCarPos.y, actualLookAheadPos.z);
 
                 if (selectedCarKey === 'ducati') {
-                    // MotoGP Lean Angle ekstrem 55°-60° (0.96 - 1.047 rad) saat menikung di sirkuit + kemudi kiri/kanan
+                    // MotoGP Lean Angle 55°-60° (tegak 0° saat berhenti di garis start, miring ekstrem saat menikung kencang!)
+                    const leanSpeedScale = Math.min(1, currentSpeedKmh / 120);
                     const lookFurtherPos = trackCurve.getPointAt((trackProgress + 0.009) % 1.0);
                     const tangentAhead = lookFurtherPos.sub(lookAheadPos).normalize();
                     const curveCrossY = tangent.x * tangentAhead.z - tangent.z * tangentAhead.x;
-                    const curveLean = Math.max(-0.98, Math.min(0.98, curveCrossY * 9.5)); // hingga ~56° otomatis di tikungan
-                    const steerLean = steeringVisualAngle * 1.45; // tambahan kemiringan saat belok manual
-                    const targetMotoLean = Math.max(-1.047, Math.min(1.047, curveLean + steerLean)); // maksimal 60° (1.047 rad)
+                    const curveLean = Math.max(-0.98, Math.min(0.98, curveCrossY * 9.5)) * leanSpeedScale;
+                    const steerLean = steeringVisualAngle * 1.45 * leanSpeedScale;
+                    const targetMotoLean = Math.max(-1.047, Math.min(1.047, curveLean + steerLean));
                     motoLeanAngle += (targetMotoLean - motoLeanAngle) * 0.14;
 
                     if (Math.abs(steeringVisualAngle) > 0.005) {
@@ -810,14 +942,13 @@
                         carModel.rotateZ(motoLeanAngle);
                     }
                 } else if (Math.abs(steeringVisualAngle) > 0.005) {
-                    // Animasi visual moncong menoleh (yaw) & suspensi miring (body roll) saat mobil F1 belok
                     carModel.rotateY(-steeringVisualAngle * 0.35);
                     carModel.rotateZ(-steeringVisualAngle * 0.10);
                 }
 
-                // Animasi putaran roda 3D sinkron dengan kecepatan mobil (km/h)
-                if (spinningWheels.length > 0 && currentSpeedKmh > 1) {
-                    const wheelSpinStep = ((currentSpeedKmh / 3.6) / 0.34) * Math.min(delta, 0.05) * 0.35;
+                // Animasi putaran roda 3D sinkron dengan kecepatan aktual (berhenti saat 0 km/h)
+                if (spinningWheels.length > 0 && currentSpeedKmh > 0.5) {
+                    const wheelSpinStep = ((currentSpeedKmh / 3.6) / 0.34) * dt * 0.35;
                     for (let i = 0; i < spinningWheels.length; i++) {
                         const w = spinningWheels[i];
                         if (w.axisVec && typeof w.pivot.rotateOnAxis === 'function') {
@@ -828,20 +959,18 @@
                     }
                 }
 
-                // Update Telemetry Speedometer aktual
-                const targetKmh = Math.round(180 * totalSpeedFactor + (Math.sin(performance.now() * 0.005) * 6));
-                currentSpeedKmh += (targetKmh - currentSpeedKmh) * 0.12;
+                // Update Telemetry Speedometer, Gear (N / 1-6 MotoGP / 1-8 F1), & RPM LEDs
                 document.getElementById('speedo-number').innerText = Math.max(0, Math.round(currentSpeedKmh));
-
-                // Gear indicator (1 - 8)
-                const gear = Math.min(8, Math.max(1, Math.floor(currentSpeedKmh / 42) + 1));
+                const maxGears = (selectedCarKey === 'ducati') ? 6 : 8;
+                const gear = currentSpeedKmh < 2
+                    ? 'N'
+                    : Math.min(maxGears, Math.max(1, Math.floor(currentSpeedKmh / (340 / maxGears)) + 1));
                 document.getElementById('gear-indicator').innerText = gear;
 
-                // Update RPM LEDs
-                const rpmRatio = (currentSpeedKmh % 45) / 45;
+                const rpmRatio = currentSpeedKmh < 2 ? 0 : ((currentSpeedKmh % 45) / 45);
                 const dots = document.querySelectorAll('.rpm-dot');
                 dots.forEach((dot, idx) => {
-                    if (idx / dots.length <= rpmRatio) dot.classList.add('active');
+                    if (currentSpeedKmh >= 2 && idx / dots.length <= rpmRatio) dot.classList.add('active');
                     else dot.classList.remove('active');
                 });
 
@@ -852,9 +981,11 @@
                 }
                 const engAudio = document.getElementById('car-engine-audio');
                 if (engAudio && soundEnabled && !engAudio.paused) {
-                    // Modulasi pitch suara mesin asli sesuai kecepatan mobil (0.85x s/d 1.35x)
-                    const targetRate = Math.min(1.35, Math.max(0.85, 0.85 + (currentSpeedKmh / 350) * 0.45));
+                    // Modulasi pitch & volume suara mesin sesuai kecepatan aktual (idle halus saat berhenti, meraung saat digas!)
+                    const targetRate = Math.min(1.38, Math.max(0.72, 0.72 + (currentSpeedKmh / 350) * 0.62));
+                    const targetVol = isGas ? Math.min(0.82, 0.48 + (currentSpeedKmh / 350) * 0.34) : Math.max(0.24, 0.24 + (currentSpeedKmh / 350) * 0.42);
                     engAudio.playbackRate = targetRate;
+                    engAudio.volume += (targetVol - engAudio.volume) * 0.12;
                 }
 
                 // ========================================================

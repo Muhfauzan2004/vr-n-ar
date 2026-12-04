@@ -45,6 +45,14 @@
             <div class="lap-badge">
                 ⏱️ LAP <span id="lap-counter" style="color: #38bdf8;">1</span> • <span id="lap-time" style="color: #22c55e;">00:00.00</span>
             </div>
+            <div class="lap-history-wrap" id="lap-history-wrap">
+                <button type="button" class="lap-history-toggle" id="lap-history-toggle" onclick="toggleLapHistory()">
+                    📊 Catatan Lap (<span id="lap-history-count">0</span>) ▾
+                </button>
+                <div class="lap-history-box" id="lap-history-box">
+                    <div class="lap-history-empty" id="lap-history-list">Belum ada lap selesai</div>
+                </div>
+            </div>
         </div>
         <div class="car-badge" id="hud-car-badge">
             <div class="badge-title" id="hud-car-name">Red Bull RB19</div>
@@ -52,6 +60,20 @@
             <div class="badge-f1-meta" id="hud-car-f1-meta" style="display: none;"></div>
         </div>
     </div>
+
+    <!-- F1/MotoGP Start Countdown Overlay (3 - 2 - 1 - GO!) -->
+    <div id="race-countdown-overlay">
+        <div class="countdown-lights">
+            <span class="start-light" id="start-light-1"></span>
+            <span class="start-light" id="start-light-2"></span>
+            <span class="start-light" id="start-light-3"></span>
+        </div>
+        <div class="countdown-number" id="countdown-number">3</div>
+        <div class="countdown-sub" id="countdown-sub">BERSIAP DI GARIS START...</div>
+    </div>
+
+    <!-- Lap Completed Notification Banner -->
+    <div id="lap-finish-banner"></div>
 
     <!-- Unified Bottom HUD Wrapper (Driving Pads + Telemetry + Controls) -->
     <div class="hud-bottom-wrapper">
