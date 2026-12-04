@@ -174,11 +174,11 @@
                     baseY: minY + yNorm * sizeY,
                     yNorm: yNorm,
                     phase: pseudoRand(),
-                    lengthFrac: 0.28 + pseudoRand() * 0.14,
+                    lengthFrac: 0.32 + pseudoRand() * 0.14,
                     speedMul: 0.90 + pseudoRand() * 0.22,
-                    width: sizeY * (0.022 + (ly === 0 ? 0.006 : 0)),
+                    width: sizeY * (0.034 + (ly === 0 ? 0.008 : 0)),
                     vortexSign: xNorm >= 0 ? 1 : -1,
-                    vortexStrength: (Math.abs(xNorm) > 0.28 ? 0.85 : 0.45)
+                    vortexStrength: (Math.abs(xNorm) > 0.28 ? 0.90 : 0.50)
                 });
             }
         }
@@ -214,9 +214,9 @@
                     baseY: minY + vc.yNorm * sizeY,
                     yNorm: vc.yNorm,
                     phase: (vi * 0.17 + k * 0.5) % 1.0,
-                    lengthFrac: 0.36,
+                    lengthFrac: 0.40,
                     speedMul: vc.speedMul,
-                    width: sizeY * 0.028,
+                    width: sizeY * 0.042,
                     vortexSign: vc.sign,
                     vortexRadius: sizeY * vc.rad,
                     angleOffset: k * Math.PI
@@ -232,8 +232,16 @@
         const totalIndices = ribbons.length * TRIS_PER_RIBBON * 3;
 
         const positions = new Float32Array(totalVerts * 3);
+        const normals = new Float32Array(totalVerts * 3);
         const colors = new Float32Array(totalVerts * 3);
         const indices = new Uint32Array(totalIndices);
+
+        // Isi normal (0, 1, 0) agar MeshStandardMaterial di <model-viewer> (WebGL2) tidak menghasilkan NaN!
+        for (let i = 0; i < totalVerts; i++) {
+            normals[i * 3] = 0;
+            normals[i * 3 + 1] = 1;
+            normals[i * 3 + 2] = 0;
+        }
 
         let idxPtr = 0;
         for (let r = 0; r < ribbons.length; r++) {
@@ -254,47 +262,67 @@
 
         const geom = new GeomCtor();
         const posAttr = new AttrCtor(positions, 3);
+        const normAttr = new AttrCtor(normals, 3);
         const colAttr = new AttrCtor(colors, 3);
         if (typeof posAttr.setUsage === 'function') posAttr.setUsage(35048); // DYNAMIC_DRAW
         if (typeof colAttr.setUsage === 'function') colAttr.setUsage(35048);
         geom.setAttribute('position', posAttr);
+        geom.setAttribute('normal', normAttr);
         geom.setAttribute('color', colAttr);
         geom.setIndex(Array.from(indices));
 
-        // 4. Material yang kompatibel dengan Three.js Sirkuit DAN <model-viewer> AR
+        // 4. Material yang kompatibel & tajam di Three.js Sirkuit DAN <model-viewer> AR
         let mat = null;
         if (typeof global.THREE !== 'undefined' && global.THREE.MeshBasicMaterial) {
             mat = new global.THREE.MeshBasicMaterial({
                 vertexColors: true,
                 transparent: true,
-                opacity: 0.84,
+                opacity: 0.88,
                 side: global.THREE.DoubleSide,
-                depthWrite: false,
-                blending: global.THREE.AdditiveBlending
+                depthWrite: false
             });
-        } else if (ctors.sampleMat && typeof ctors.sampleMat.clone === 'function') {
-            mat = ctors.sampleMat.clone();
-            mat.map = null;
-            mat.normalMap = null;
-            mat.roughnessMap = null;
-            mat.metalnessMap = null;
-            mat.aoMap = null;
-            mat.emissiveMap = null;
-            mat.alphaMap = null;
-            mat.vertexColors = true;
-            if (mat.color && typeof mat.color.setRGB === 'function') mat.color.setRGB(1, 1, 1);
-            if (mat.emissive && typeof mat.emissive.setRGB === 'function') mat.emissive.setRGB(0.22, 0.55, 0.78);
-            if ('emissiveIntensity' in mat) mat.emissiveIntensity = 1.15;
-            if ('roughness' in mat) mat.roughness = 1.0;
-            if ('metalness' in mat) mat.metalness = 0.0;
-            mat.transparent = true;
-            mat.opacity = 0.80;
-            mat.side = 2; // DoubleSide
-            mat.depthWrite = false;
-            mat.blending = 2; // AdditiveBlending
-            mat.needsUpdate = true;
         } else {
-            return null;
+            const rawSample = Array.isArray(ctors.sampleMat) ? ctors.sampleMat[0] : ctors.sampleMat;
+            if (rawSample && typeof rawSample.constructor === 'function') {
+                try {
+                    mat = new rawSample.constructor({
+                        vertexColors: true,
+                        color: 0xffffff,
+                        emissive: 0x0b2a3d,
+                        emissiveIntensity: 0.65,
+                        roughness: 0.45,
+                        metalness: 0.0,
+                        transparent: true,
+                        opacity: 0.88,
+                        side: 2, // DoubleSide
+                        depthWrite: false
+                    });
+                } catch (e) {
+                    mat = rawSample.clone();
+                    mat.map = null;
+                    mat.normalMap = null;
+                    mat.roughnessMap = null;
+                    mat.metalnessMap = null;
+                    mat.aoMap = null;
+                    mat.emissiveMap = null;
+                    mat.alphaMap = null;
+                    mat.vertexColors = true;
+                    if (mat.color && typeof mat.color.setRGB === 'function') mat.color.setRGB(1, 1, 1);
+                    if (mat.emissive && typeof mat.emissive.setRGB === 'function') mat.emissive.setRGB(0.05, 0.18, 0.26);
+                    if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0.65;
+                    if ('roughness' in mat) mat.roughness = 0.45;
+                    if ('metalness' in mat) mat.metalness = 0.0;
+                    if ('alphaTest' in mat) mat.alphaTest = 0;
+                    mat.transparent = true;
+                    mat.opacity = 0.88;
+                    mat.side = 2; // DoubleSide
+                    mat.depthWrite = false;
+                    mat.blending = 1; // NormalBlending
+                    mat.needsUpdate = true;
+                }
+            } else {
+                return null;
+            }
         }
 
         const windGroup = new GroupCtor();
@@ -476,7 +504,7 @@
                     const alpha = Math.max(0, edgeFade * ribbonFade * inBounds);
 
                     const pt = evalFlowPoint(rb, u, state.drs && !isMoto, state.time);
-                    const halfW = rb.width * (0.25 + 0.75 * ribbonFade) * inBounds;
+                    const halfW = rb.width * (0.15 + 0.85 * ribbonFade) * edgeFade * inBounds;
 
                     // Orientasi pita miring 45° (hybrid horizontal + vertikal) agar terlihat jelas dari atas, samping, maupun depan!
                     const wx = halfW * 0.707;
@@ -490,7 +518,7 @@
                     positions[vPtr++] = pt.y + wy;
                     positions[vPtr++] = pt.z;
 
-                    const glowFade = Math.min(1, alpha * (0.65 + speedNorm * 0.45));
+                    const glowFade = Math.min(1, 0.62 + alpha * 0.38);
                     writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, glowFade, state.drs && !isMoto);
                     cPtr += 3;
                     writeAeroColor(colors, cPtr, pt.pressure, pt.isWake, glowFade, state.drs && !isMoto);

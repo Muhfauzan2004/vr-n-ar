@@ -137,10 +137,16 @@ function updateARWindUI() {
 function toggleARWindTunnel() {
     if (!currentActiveModel) return;
     arWindEnabled = !arWindEnabled;
+    if (!arWindTunnel) {
+        setupARWheelSpin();
+    }
     if (arWindTunnel) {
         arWindTunnel.setSpeed(arWindSpeedKmh);
         arWindTunnel.setDRS(arWindDrs && currentActiveModel !== 'ducati');
         arWindTunnel.setEnabled(arWindEnabled);
+    }
+    if (arWheelScene && typeof arWheelScene.queueRender === 'function') {
+        arWheelScene.queueRender();
     }
     updateARWindUI();
     showToast(
@@ -187,7 +193,15 @@ function setupARWheelSpin() {
 
         const root = mvScene.model;
         let sampleMesh = null;
-        root.traverse((c) => { if (!sampleMesh && c.isMesh) sampleMesh = c; });
+        root.traverse((c) => {
+            if (!c.isMesh || !c.geometry || !c.geometry.attributes || !c.geometry.attributes.position) return;
+            if (!sampleMesh) {
+                sampleMesh = c;
+            } else if (sampleMesh.geometry.attributes.position.isInterleavedBufferAttribute &&
+                       !c.geometry.attributes.position.isInterleavedBufferAttribute) {
+                sampleMesh = c;
+            }
+        });
         if (!sampleMesh) return;
 
         const ctors = {
