@@ -434,7 +434,7 @@
                         enabled: circuitWindEnabled,
                         speedKmh: 220,
                         drs: drsActive,
-                        ribbonScale: 1.55
+                        ribbonScale: 3.2
                     });
                     console.log('💨 Simulasi Wind Tunnel 3D siap di sirkuit!');
                 }
