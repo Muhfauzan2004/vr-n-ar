@@ -160,6 +160,8 @@
             return (seed - 1) / 2147483646;
         }
 
+        const ctorsScale = (opts && typeof opts.ribbonScale === 'number') ? opts.ribbonScale : 1.0;
+
         for (let ly = 0; ly < layersY.length; ly++) {
             for (let lx = 0; lx < lanesX.length; lx++) {
                 const xNorm = lanesX[lx];
@@ -176,7 +178,7 @@
                     phase: pseudoRand(),
                     lengthFrac: 0.32 + pseudoRand() * 0.14,
                     speedMul: 0.90 + pseudoRand() * 0.22,
-                    width: sizeY * (0.034 + (ly === 0 ? 0.008 : 0)),
+                    width: sizeY * (0.034 + (ly === 0 ? 0.008 : 0)) * ctorsScale,
                     vortexSign: xNorm >= 0 ? 1 : -1,
                     vortexStrength: (Math.abs(xNorm) > 0.28 ? 0.90 : 0.50)
                 });
@@ -216,7 +218,7 @@
                     phase: (vi * 0.17 + k * 0.5) % 1.0,
                     lengthFrac: 0.40,
                     speedMul: vc.speedMul,
-                    width: sizeY * 0.042,
+                    width: sizeY * 0.042 * ctorsScale,
                     vortexSign: vc.sign,
                     vortexRadius: sizeY * vc.rad,
                     angleOffset: k * Math.PI
