@@ -116,12 +116,33 @@
                 style="background: linear-gradient(135deg, #0284c7, #38bdf8); border: none; box-shadow: 0 4px 15px rgba(2, 132, 199, 0.5);">
                 🏁 Masuk Sirkuit
             </button>
+            <button class="reset-scan-btn wind-toggle-btn" id="ar-wind-btn" onclick="toggleARWindTunnel()" title="Simulasi Aliran Angin Wind Tunnel 3D">
+                💨 Wind Tunnel
+            </button>
             <button class="sound-toggle-btn cam-switch-btn" onclick="toggleSound()" title="Aktif/Bisu Suara F1"
                 style="width: 38px; height: 38px;">🔊</button>
         </div>
         <div class="active-model-badge" id="model-badge">
             <div class="badge-title" id="badge-title">Red Bull RB19</div>
             <div class="badge-category" id="badge-cat">Formula 1</div>
+        </div>
+    </div>
+
+    <!-- 4b. Floating Wind Tunnel Control Panel (Shown ONLY when Wind Tunnel is Active in AR) -->
+    <div id="ar-wind-panel">
+        <div class="wind-panel-header">
+            <span class="wind-panel-title">💨 WIND TUNNEL CFD</span>
+            <span class="wind-speed-readout" id="ar-wind-speed-val">260 km/j</span>
+        </div>
+        <div class="wind-slider-row">
+            <input type="range" id="ar-wind-slider" min="80" max="350" step="10" value="260" oninput="setARWindSpeed(this.value)">
+            <button type="button" class="wind-drs-btn" id="ar-wind-drs-btn" onclick="toggleARWindDRS()">DRS: OFF</button>
+        </div>
+        <div class="wind-legend">
+            <span><i style="background:#00e5ff"></i>Lancar</span>
+            <span><i style="background:#facc15"></i>Tekanan</span>
+            <span><i style="background:#ff3d2e"></i>Downforce</span>
+            <span><i style="background:#a855f7"></i>Vortex</span>
         </div>
     </div>
 
@@ -290,6 +311,7 @@
     <!-- Engine Logic Scripts -->
     <script src="./js/vehicles.js"></script>
     <script src="./js/wheel_spin.js"></script>
+    <script src="./js/wind_tunnel.js"></script>
     <script src="./js/index.js"></script>
 
 </body>

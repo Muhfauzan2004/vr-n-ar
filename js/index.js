@@ -95,17 +95,82 @@ if (mainViewer) {
 }
 
 // ========================================================
-// ANIMASI RODA BERPUTAR REALISTIS PADA MODEL 3D AR (<model-viewer>)
+// ANIMASI RODA BERPUTAR & WIND TUNNEL 3D PADA MODEL AR (<model-viewer>)
 // ========================================================
 let arWheelPivots = [];
 let arWheelScene = null;
 let arWheelRaf = null;
 let arWheelLastTime = 0;
+let arWindTunnel = null;
+let arWindEnabled = false;
+let arWindSpeedKmh = 260;
+let arWindDrs = false;
+
+function updateARWindUI() {
+    const btn = document.getElementById('ar-wind-btn');
+    const panel = document.getElementById('ar-wind-panel');
+    const drsBtn = document.getElementById('ar-wind-drs-btn');
+    const speedVal = document.getElementById('ar-wind-speed-val');
+    const slider = document.getElementById('ar-wind-slider');
+
+    if (btn) {
+        btn.classList.toggle('active', arWindEnabled);
+        btn.innerText = arWindEnabled ? '💨 Wind: ON' : '💨 Wind Tunnel';
+    }
+    if (panel) {
+        panel.classList.toggle('show', arWindEnabled && Boolean(currentActiveModel));
+    }
+    if (speedVal) speedVal.innerText = `${Math.round(arWindSpeedKmh)} km/j`;
+    if (slider) slider.value = String(Math.round(arWindSpeedKmh));
+    if (drsBtn) {
+        if (currentActiveModel === 'ducati') {
+            drsBtn.style.display = 'none';
+            arWindDrs = false;
+        } else {
+            drsBtn.style.display = 'inline-block';
+            drsBtn.classList.toggle('active', arWindDrs);
+            drsBtn.innerText = arWindDrs ? '🔥 DRS: ON' : 'DRS: OFF';
+        }
+    }
+}
+
+function toggleARWindTunnel() {
+    if (!currentActiveModel) return;
+    arWindEnabled = !arWindEnabled;
+    if (arWindTunnel) {
+        arWindTunnel.setSpeed(arWindSpeedKmh);
+        arWindTunnel.setDRS(arWindDrs && currentActiveModel !== 'ducati');
+        arWindTunnel.setEnabled(arWindEnabled);
+    }
+    updateARWindUI();
+    showToast(
+        arWindEnabled ? 'Wind Tunnel 3D Aktif 💨' : 'Wind Tunnel 3D Dimatikan',
+        arWindEnabled ? '💨' : '🛑'
+    );
+}
+
+function setARWindSpeed(val) {
+    arWindSpeedKmh = Math.max(80, Math.min(350, Number(val) || 260));
+    if (arWindTunnel) arWindTunnel.setSpeed(arWindSpeedKmh);
+    const speedVal = document.getElementById('ar-wind-speed-val');
+    if (speedVal) speedVal.innerText = `${Math.round(arWindSpeedKmh)} km/j`;
+}
+
+function toggleARWindDRS() {
+    if (currentActiveModel === 'ducati') return;
+    arWindDrs = !arWindDrs;
+    if (arWindTunnel) arWindTunnel.setDRS(arWindDrs);
+    updateARWindUI();
+}
 
 function stopARWheelSpin() {
     if (arWheelRaf) {
         cancelAnimationFrame(arWheelRaf);
         arWheelRaf = null;
+    }
+    if (arWindTunnel) {
+        try { arWindTunnel.dispose(); } catch (e) {}
+        arWindTunnel = null;
     }
     arWheelPivots = [];
     arWheelScene = null;
@@ -125,25 +190,39 @@ function setupARWheelSpin() {
         root.traverse((c) => { if (!sampleMesh && c.isMesh) sampleMesh = c; });
         if (!sampleMesh) return;
 
-        const pivots = setupVehicleWheels(root, currentActiveModel, {
+        const ctors = {
             Vec3: sampleMesh.position.constructor,
             GroupCtor: root.constructor,
             MeshCtor: sampleMesh.constructor,
             GeomCtor: sampleMesh.geometry.constructor,
-            AttrCtor: sampleMesh.geometry.attributes.position.constructor
-        }, () => {
+            AttrCtor: sampleMesh.geometry.attributes.position.constructor,
+            sampleMat: sampleMesh.material
+        };
+
+        const pivots = setupVehicleWheels(root, currentActiveModel, ctors, () => {
             if (typeof mvScene.queueRender === 'function') mvScene.queueRender();
         });
 
-        if (pivots.length > 0) {
+        // Inisialisasi Simulasi Wind Tunnel 3D untuk model AR aktif
+        if (typeof createWindTunnel === 'function') {
+            arWindTunnel = createWindTunnel(root, currentActiveModel, ctors, {
+                enabled: arWindEnabled,
+                speedKmh: arWindSpeedKmh,
+                drs: arWindDrs && currentActiveModel !== 'ducati'
+            });
+            updateARWindUI();
+        }
+
+        if (pivots.length > 0 || arWindTunnel) {
             arWheelPivots = pivots;
             arWheelScene = mvScene;
             arWheelLastTime = performance.now();
             const spinLoop = (now) => {
-                if (!arWheelScene || arWheelPivots.length === 0) return;
+                if (!arWheelScene || (arWheelPivots.length === 0 && !arWindTunnel)) return;
                 const dt = Math.min(0.05, (now - arWheelLastTime) / 1000);
                 arWheelLastTime = now;
-                const spinStep = dt * 11.5;
+                const windWheelMul = arWindEnabled ? (0.45 + (arWindSpeedKmh / 260) * 1.05) : 1.0;
+                const spinStep = dt * 11.5 * windWheelMul;
                 for (let i = 0; i < arWheelPivots.length; i++) {
                     const w = arWheelPivots[i];
                     if (w.chainTextures) {
@@ -156,13 +235,16 @@ function setupARWheelSpin() {
                         w.pivot.rotation[w.axis] += spinStep * w.dir;
                     }
                 }
+                if (arWindTunnel && arWindEnabled) {
+                    arWindTunnel.update(dt);
+                }
                 if (typeof arWheelScene.queueRender === 'function') {
                     arWheelScene.queueRender();
                 }
                 arWheelRaf = requestAnimationFrame(spinLoop);
             };
             arWheelRaf = requestAnimationFrame(spinLoop);
-            console.log('🛞 Animasi roda berputar aktif (' + pivots.length + ' roda) di AR Viewer!');
+            console.log('🛞 Animasi roda (' + pivots.length + ') & Wind Tunnel 3D siap di AR Viewer!');
         }
     } catch (e) {
         console.warn('AR wheel spin skipped:', e);
@@ -799,7 +881,10 @@ function resetToScanner() {
 
 function finishReset() {
     stopARWheelSpin();
+    arWindEnabled = false;
+    arWindDrs = false;
     currentActiveModel = null;
+    updateARWindUI();
     hideLoader();
     if (mainViewer) {
         mainViewer.classList.remove('active', 'drive-in', 'drive-out');

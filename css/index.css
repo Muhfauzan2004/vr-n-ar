@@ -1342,3 +1342,125 @@ body.rumble {
     padding: 3px 9px;
     border-radius: 999px;
 }
+
+/* ========================================================
+   WIND TUNNEL 3D AR CONTROLS
+======================================================== */
+.wind-toggle-btn {
+    background: rgba(14, 165, 233, 0.22) !important;
+    border: 1px solid rgba(56, 189, 248, 0.55) !important;
+    transition: all 0.2s ease;
+}
+
+.wind-toggle-btn.active {
+    background: linear-gradient(135deg, #06b6d4, #6366f1) !important;
+    border-color: rgba(165, 243, 252, 0.85) !important;
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.55);
+}
+
+#ar-wind-panel {
+    position: fixed;
+    top: 82px;
+    left: 16px;
+    z-index: 42;
+    width: min(290px, calc(100vw - 32px));
+    background: rgba(8, 15, 30, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    border-radius: 16px;
+    padding: 11px 13px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+}
+
+#ar-wind-panel.show {
+    display: flex;
+}
+
+.wind-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.wind-panel-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: #38bdf8;
+}
+
+.wind-speed-readout {
+    font-family: 'Orbitron', 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #f8fafc;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.wind-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#ar-wind-slider {
+    flex: 1;
+    accent-color: #06b6d4;
+    cursor: pointer;
+    height: 5px;
+}
+
+.wind-drs-btn {
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(16, 185, 129, 0.55);
+    color: #6ee7b7;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 5px 9px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+}
+
+.wind-drs-btn.active {
+    background: linear-gradient(135deg, #e11d48, #f43f5e);
+    border-color: #fda4af;
+    color: #ffffff;
+    box-shadow: 0 2px 10px rgba(225, 29, 72, 0.5);
+}
+
+.wind-legend {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    padding-top: 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.wind-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.wind-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
