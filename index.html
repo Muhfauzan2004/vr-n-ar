@@ -132,7 +132,10 @@
     <div id="ar-wind-panel">
         <div class="wind-panel-header">
             <span class="wind-panel-title">💨 WIND TUNNEL CFD</span>
-            <span class="wind-speed-readout" id="ar-wind-speed-val">260 km/j</span>
+            <div class="wind-panel-actions">
+                <span class="wind-speed-readout" id="ar-wind-speed-val">260 km/j</span>
+                <button type="button" class="wind-close-btn" onclick="toggleARWindTunnel()" title="Matikan Wind Tunnel" aria-label="Matikan Wind Tunnel">✕</button>
+            </div>
         </div>
         <div class="wind-slider-row">
             <input type="range" id="ar-wind-slider" min="80" max="350" step="10" value="260" oninput="setARWindSpeed(this.value)">

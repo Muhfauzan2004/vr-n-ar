@@ -1360,11 +1360,12 @@ body.rumble {
 
 #ar-wind-panel {
     position: fixed;
-    top: 82px;
-    left: 16px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 42;
-    width: min(290px, calc(100vw - 32px));
-    background: rgba(8, 15, 30, 0.82);
+    width: min(94vw, 360px);
+    background: rgba(8, 15, 30, 0.84);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(56, 189, 248, 0.42);
@@ -1386,6 +1387,33 @@ body.rumble {
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+}
+
+.wind-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wind-close-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    background: rgba(239, 68, 68, 0.22);
+    color: #fecaca;
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.wind-close-btn:active {
+    transform: scale(0.92);
 }
 
 .wind-panel-title {
