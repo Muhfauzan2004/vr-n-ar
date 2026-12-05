@@ -666,6 +666,83 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
 
         const wheelEntries = [];
         wheelMeshes.forEach((wm) => {
+            // Hapus roda kecil paddock stand belakang yang masih menempel pada mesh ban (Part8_Mat)
+            const geom = wm.geometry;
+            if (geom && geom.attributes && geom.attributes.position) {
+                wm.updateMatrixWorld(true);
+                const pos = geom.attributes.position;
+                const norm = geom.attributes.normal;
+                const uv = geom.attributes.uv;
+                const index = geom.index;
+                const vTmp = new Vec3();
+                const ys = [];
+                const zs = [];
+                let minY = Infinity, maxY = -Infinity;
+                const sampleStep = Math.max(1, Math.floor(pos.count / 1200));
+                for (let i = 0; i < pos.count; i += sampleStep) {
+                    vTmp.fromBufferAttribute(pos, i).applyMatrix4(wm.matrixWorld);
+                    ys.push(vTmp.y);
+                    zs.push(vTmp.z);
+                    if (vTmp.y < minY) minY = vTmp.y;
+                    if (vTmp.y > maxY) maxY = vTmp.y;
+                }
+                if (ys.length > 0 && maxY > minY) {
+                    ys.sort((a, b) => a - b);
+                    zs.sort((a, b) => a - b);
+                    const medY = ys[Math.floor(ys.length * 0.5)];
+                    const medZ = zs[Math.floor(zs.length * 0.5)];
+                    const maxDistSq = Math.pow((maxY - minY) * 0.5 * 1.06, 2);
+
+                    const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
+                    const keptPos = [];
+                    const keptNorm = [];
+                    const keptUv = [];
+                    let dropped = 0;
+                    const va = new Vec3(), vb = new Vec3(), vc = new Vec3(), na = new Vec3();
+
+                    for (let t = 0; t < triCount; t++) {
+                        const i0 = index ? index.getX(t * 3) : t * 3;
+                        const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+                        const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+                        va.fromBufferAttribute(pos, i0).applyMatrix4(wm.matrixWorld);
+                        vb.fromBufferAttribute(pos, i1).applyMatrix4(wm.matrixWorld);
+                        vc.fromBufferAttribute(pos, i2).applyMatrix4(wm.matrixWorld);
+                        const cy = (va.y + vb.y + vc.y) / 3 - medY;
+                        const cz = (va.z + vb.z + vc.z) / 3 - medZ;
+                        if (cy * cy + cz * cz <= maxDistSq) {
+                            const inds = [i0, i1, i2];
+                            for (let k = 0; k < 3; k++) {
+                                const idx = inds[k];
+                                keptPos.push(pos.getX(idx), pos.getY(idx), pos.getZ(idx));
+                                if (norm) {
+                                    na.fromBufferAttribute(norm, idx);
+                                    keptNorm.push(na.x, na.y, na.z);
+                                }
+                                if (uv) {
+                                    keptUv.push(uv.getX(idx), uv.getY(idx));
+                                }
+                            }
+                        } else {
+                            dropped++;
+                        }
+                    }
+
+                    if (dropped > 0 && keptPos.length > 0) {
+                        const cleanGeom = new GeomCtor();
+                        cleanGeom.setAttribute('position', new AttrCtor(new Float32Array(keptPos), 3));
+                        if (keptNorm.length > 0) {
+                            cleanGeom.setAttribute('normal', new AttrCtor(new Float32Array(keptNorm), 3));
+                        } else {
+                            cleanGeom.computeVertexNormals();
+                        }
+                        if (keptUv.length > 0) {
+                            cleanGeom.setAttribute('uv', new AttrCtor(new Float32Array(keptUv), 2));
+                        }
+                        wm.geometry = cleanGeom;
+                    }
+                }
+            }
+
             const res = repivotARObject(wm, wm.parent, Vec3, GroupCtor);
             if (res) {
                 res.pivot.updateMatrixWorld(true);
