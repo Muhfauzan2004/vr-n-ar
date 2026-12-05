@@ -629,6 +629,9 @@ function extractBakedWheelsGeneric(root, Vec3, GroupCtor, MeshCtor, GeomCtor, At
 
 // Fungsi terpadu untuk menyiapkan 4 roda berputar (dipakai bersama oleh AR Viewer & Sirkuit 3D)
 function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
+    if (root && typeof root.updateMatrixWorld === 'function') {
+        root.updateMatrixWorld(true);
+    }
     const { Vec3, GroupCtor, MeshCtor, GeomCtor, AttrCtor } = ctors;
     const pivots = [];
 

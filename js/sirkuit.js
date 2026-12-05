@@ -433,6 +433,7 @@
             const targetLength = 5.2; // Panjang mobil F1 ~5.2 meter
             const s = (targetLength / maxDim) * carData.scale;
             carModel.scale.set(s, s, s);
+            carModel.updateMatrixWorld(true);
 
             carModel.traverse((child) => {
                 if (child.isMesh) {
