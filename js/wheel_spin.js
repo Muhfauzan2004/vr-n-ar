@@ -666,7 +666,8 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
 
         const wheelEntries = [];
         wheelMeshes.forEach((wm) => {
-            // Hapus roda kecil paddock stand belakang yang masih menempel pada mesh ban (Part8_Mat)
+            // Hapus roda kecil paddock stand belakang yang terpisah dari ban utama (Part8_Mat)
+            // Menggunakan Connected Components (Union-Find) agar 100% hanya menyisakan komponen ban terbesar!
             const geom = wm.geometry;
             if (geom && geom.attributes && geom.attributes.position) {
                 wm.updateMatrixWorld(true);
@@ -674,71 +675,138 @@ function setupVehicleWheels(root, carKey, ctors, onRenderHint) {
                 const norm = geom.attributes.normal;
                 const uv = geom.attributes.uv;
                 const index = geom.index;
-                const vTmp = new Vec3();
-                const ys = [];
-                const zs = [];
-                let minY = Infinity, maxY = -Infinity;
-                const sampleStep = Math.max(1, Math.floor(pos.count / 1200));
-                for (let i = 0; i < pos.count; i += sampleStep) {
-                    vTmp.fromBufferAttribute(pos, i).applyMatrix4(wm.matrixWorld);
-                    ys.push(vTmp.y);
-                    zs.push(vTmp.z);
-                    if (vTmp.y < minY) minY = vTmp.y;
-                    if (vTmp.y > maxY) maxY = vTmp.y;
-                }
-                if (ys.length > 0 && maxY > minY) {
-                    ys.sort((a, b) => a - b);
-                    zs.sort((a, b) => a - b);
-                    const medY = ys[Math.floor(ys.length * 0.5)];
-                    const medZ = zs[Math.floor(zs.length * 0.5)];
-                    const maxDistSq = Math.pow((maxY - minY) * 0.5 * 1.06, 2);
+                const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
 
-                    const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
-                    const keptPos = [];
-                    const keptNorm = [];
-                    const keptUv = [];
-                    let dropped = 0;
-                    const va = new Vec3(), vb = new Vec3(), vc = new Vec3(), na = new Vec3();
+                if (triCount > 0) {
+                    const vTmp = new Vec3();
+                    let minX = Infinity, maxX = -Infinity;
+                    let minY = Infinity, maxY = -Infinity;
+                    let minZ = Infinity, maxZ = -Infinity;
+                    for (let i = 0; i < pos.count; i++) {
+                        vTmp.fromBufferAttribute(pos, i).applyMatrix4(wm.matrixWorld);
+                        if (vTmp.x < minX) minX = vTmp.x; if (vTmp.x > maxX) maxX = vTmp.x;
+                        if (vTmp.y < minY) minY = vTmp.y; if (vTmp.y > maxY) maxY = vTmp.y;
+                        if (vTmp.z < minZ) minZ = vTmp.z; if (vTmp.z > maxZ) maxZ = vTmp.z;
+                    }
+                    const span = Math.max(1e-5, maxX - minX, maxY - minY, maxZ - minZ);
+                    const snap = 2500 / span; // ~0.4mm relatif terhadap ukuran ban
 
+                    const parent = new Int32Array(pos.count);
+                    for (let i = 0; i < pos.count; i++) parent[i] = i;
+                    function find(a) {
+                        while (parent[a] !== a) {
+                            parent[a] = parent[parent[a]];
+                            a = parent[a];
+                        }
+                        return a;
+                    }
+                    function union(a, b) {
+                        const ra = find(a), rb = find(b);
+                        if (ra !== rb) parent[rb] = ra;
+                    }
+
+                    // Gabungkan vertex yang posisinya sama (menghandle mesh non-indexed / UV seam)
+                    const posMap = new Map();
+                    for (let i = 0; i < pos.count; i++) {
+                        vTmp.fromBufferAttribute(pos, i).applyMatrix4(wm.matrixWorld);
+                        const key = `${Math.round(vTmp.x * snap)}_${Math.round(vTmp.y * snap)}_${Math.round(vTmp.z * snap)}`;
+                        const first = posMap.get(key);
+                        if (first !== undefined) {
+                            union(first, i);
+                        } else {
+                            posMap.set(key, i);
+                        }
+                    }
+
+                    // Gabungkan 3 vertex dalam tiap segitiga
                     for (let t = 0; t < triCount; t++) {
                         const i0 = index ? index.getX(t * 3) : t * 3;
                         const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
                         const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
-                        va.fromBufferAttribute(pos, i0).applyMatrix4(wm.matrixWorld);
-                        vb.fromBufferAttribute(pos, i1).applyMatrix4(wm.matrixWorld);
-                        vc.fromBufferAttribute(pos, i2).applyMatrix4(wm.matrixWorld);
-                        const cy = (va.y + vb.y + vc.y) / 3 - medY;
-                        const cz = (va.z + vb.z + vc.z) / 3 - medZ;
-                        if (cy * cy + cz * cz <= maxDistSq) {
-                            const inds = [i0, i1, i2];
-                            for (let k = 0; k < 3; k++) {
-                                const idx = inds[k];
-                                keptPos.push(pos.getX(idx), pos.getY(idx), pos.getZ(idx));
-                                if (norm) {
-                                    na.fromBufferAttribute(norm, idx);
-                                    keptNorm.push(na.x, na.y, na.z);
-                                }
-                                if (uv) {
-                                    keptUv.push(uv.getX(idx), uv.getY(idx));
-                                }
-                            }
-                        } else {
-                            dropped++;
+                        union(i0, i1);
+                        union(i0, i2);
+                    }
+
+                    // Hitung bounding box setiap komponen & pilih komponen dengan volume/diagonal terbesar (ban utama)
+                    const compBounds = new Map();
+                    for (let t = 0; t < triCount; t++) {
+                        const i0 = index ? index.getX(t * 3) : t * 3;
+                        const rootId = find(i0);
+                        let cb = compBounds.get(rootId);
+                        if (!cb) {
+                            cb = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, tris: 0 };
+                            compBounds.set(rootId, cb);
+                        }
+                        cb.tris++;
+                        const inds = [
+                            i0,
+                            index ? index.getX(t * 3 + 1) : t * 3 + 1,
+                            index ? index.getX(t * 3 + 2) : t * 3 + 2
+                        ];
+                        for (let k = 0; k < 3; k++) {
+                            vTmp.fromBufferAttribute(pos, inds[k]).applyMatrix4(wm.matrixWorld);
+                            if (vTmp.x < cb.minX) cb.minX = vTmp.x; if (vTmp.x > cb.maxX) cb.maxX = vTmp.x;
+                            if (vTmp.y < cb.minY) cb.minY = vTmp.y; if (vTmp.y > cb.maxY) cb.maxY = vTmp.y;
+                            if (vTmp.z < cb.minZ) cb.minZ = vTmp.z; if (vTmp.z > cb.maxZ) cb.maxZ = vTmp.z;
                         }
                     }
 
-                    if (dropped > 0 && keptPos.length > 0) {
-                        const cleanGeom = new GeomCtor();
-                        cleanGeom.setAttribute('position', new AttrCtor(new Float32Array(keptPos), 3));
-                        if (keptNorm.length > 0) {
-                            cleanGeom.setAttribute('normal', new AttrCtor(new Float32Array(keptNorm), 3));
-                        } else {
-                            cleanGeom.computeVertexNormals();
+                    if (compBounds.size > 1) {
+                        let bestRoot = -1;
+                        let bestScore = -1;
+                        compBounds.forEach((cb, rId) => {
+                            const dx = cb.maxX - cb.minX;
+                            const dy = cb.maxY - cb.minY;
+                            const dz = cb.maxZ - cb.minZ;
+                            const diagSq = dx * dx + dy * dy + dz * dz;
+                            if (diagSq > bestScore) {
+                                bestScore = diagSq;
+                                bestRoot = rId;
+                            }
+                        });
+
+                        const keptPos = [];
+                        const keptNorm = [];
+                        const keptUv = [];
+                        const na = new Vec3();
+                        let dropped = 0;
+                        for (let t = 0; t < triCount; t++) {
+                            const i0 = index ? index.getX(t * 3) : t * 3;
+                            if (find(i0) === bestRoot) {
+                                const inds = [
+                                    i0,
+                                    index ? index.getX(t * 3 + 1) : t * 3 + 1,
+                                    index ? index.getX(t * 3 + 2) : t * 3 + 2
+                                ];
+                                for (let k = 0; k < 3; k++) {
+                                    const idx = inds[k];
+                                    keptPos.push(pos.getX(idx), pos.getY(idx), pos.getZ(idx));
+                                    if (norm) {
+                                        na.fromBufferAttribute(norm, idx);
+                                        keptNorm.push(na.x, na.y, na.z);
+                                    }
+                                    if (uv) {
+                                        keptUv.push(uv.getX(idx), uv.getY(idx));
+                                    }
+                                }
+                            } else {
+                                dropped++;
+                            }
                         }
-                        if (keptUv.length > 0) {
-                            cleanGeom.setAttribute('uv', new AttrCtor(new Float32Array(keptUv), 2));
+
+                        if (dropped > 0 && keptPos.length > 0) {
+                            const cleanGeom = new GeomCtor();
+                            cleanGeom.setAttribute('position', new AttrCtor(new Float32Array(keptPos), 3));
+                            if (keptNorm.length > 0) {
+                                cleanGeom.setAttribute('normal', new AttrCtor(new Float32Array(keptNorm), 3));
+                            } else {
+                                cleanGeom.computeVertexNormals();
+                            }
+                            if (keptUv.length > 0) {
+                                cleanGeom.setAttribute('uv', new AttrCtor(new Float32Array(keptUv), 2));
+                            }
+                            wm.geometry = cleanGeom;
                         }
-                        wm.geometry = cleanGeom;
                     }
                 }
             }
